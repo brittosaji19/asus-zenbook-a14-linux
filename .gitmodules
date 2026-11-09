@@ -1,0 +1,3 @@
+[submodule "fixes/speaker/topology/third_party/audioreach-topology"]
+	path = fixes/speaker/topology/third_party/audioreach-topology
+	url = https://github.com/linux-msm/audioreach-topology

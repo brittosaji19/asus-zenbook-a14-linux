@@ -1,0 +1,47 @@
+# chunks: BTUP CAKT CDDE CDDO CDLU CSLU GCDE GCDO GCDT GCKT GCLU GKVL GKVT GLOB GPRO HASI HEAD MODM MTDE MTDO MTKL MTKT MTLU POOL PPTC SCDE SCDO SCLU SGIT TMDE TMLU
+# 167 subgraphs
+SG 0xb0000001:
+   proc=2 mid=0x07001010 iid=0x4001 
+   proc=2 mid=0x07001011 iid=0x4002 
+   proc=2 mid=0x0700101a iid=0x4003 
+   proc=2 mid=0x070010e2 iid=0x411a SPEAKER_PROTECTION (RX, SPv5)
+   proc=2 mid=0x07001024 iid=0x411b 
+   proc=2 mid=0x07001024 iid=0x411d 
+   proc=2 mid=0x0700101a iid=0x411e 
+   proc=2 mid=0x0700101a iid=0x411f 
+   proc=2 mid=0x070010e3 iid=0x4121 SPEAKER_PROTECTION_VI (SPv5)
+   proc=2 mid=0x07001098 iid=0x4122 
+   proc=2 mid=0x070010e4 iid=0x4123 SP related (unknown)
+   proc=2 mid=0x07001023 iid=0x4157 
+
+# calibration for SP modules
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x08001026 len=4
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x080010a6 len=8
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x080011e8 len=68
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x080011ea len=4
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x080011eb len=12
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x080011ed len=4
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x080011ee len=2
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x08001258 len=1520
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x0800125a len=2
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x08001314 len=12
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x0800134a len=2188
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x0800135a len=32
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x08001367 len=24
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x0800150a len=20
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x0800150b len=20
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x0800150c len=2
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x0800150e len=612
+SG 0xb0000001 CKV[] iid=0x411a mid=0x070010e2 pid=0x08001532 len=988
+SG 0xb0000001 CKV[] iid=0x4121 mid=0x070010e3 pid=0x08001026 len=4
+SG 0xb0000001 CKV[] iid=0x4121 mid=0x070010e3 pid=0x080010a6 len=8
+SG 0xb0000001 CKV[] iid=0x4121 mid=0x070010e3 pid=0x080011c2 len=4
+SG 0xb0000001 CKV[] iid=0x4121 mid=0x070010e3 pid=0x080011f6 len=44
+SG 0xb0000001 CKV[] iid=0x4121 mid=0x070010e3 pid=0x08001203 len=20
+SG 0xb0000001 CKV[] iid=0x4121 mid=0x070010e3 pid=0x08001364 len=12
+SG 0xb0000001 CKV[] iid=0x4121 mid=0x070010e3 pid=0x08001384 len=1044
+SG 0xb0000001 CKV[] iid=0x4121 mid=0x070010e3 pid=0x08001510 len=12
+SG 0xb0000001 CKV[] iid=0x4121 mid=0x070010e3 pid=0x08001535 len=108
+SG 0xb0000001 CKV[] iid=0x4123 mid=0x070010e4 pid=0x08001026 len=4
+
+# wrote 28 entries to /tmp/claude-1000/-home-britto-playground/fe71aa09-a428-4431-bacf-821b62c22bdd/scratchpad/zenbook/sp_params.json

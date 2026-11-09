@@ -1,0 +1,14 @@
+# kernel module build output (rebuild with the steps in README.md)
+kernel-src/build-*/
+*.o
+*.mod
+*.mod.c
+*.cmd
+.*.cmd
+Module.symvers
+modules.order
+.module-common.o
+# python bytecode
+__pycache__/
+# raw V/I captures from the calibration / thermal tests (large; re-create with the scripts)
+calib/*.raw
