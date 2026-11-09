@@ -1,0 +1,2601 @@
+From patchwork Thu Mar 26 10:27:38 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Patchwork-Id: 14497095
+Received: from mail-wr1-f47.google.com (mail-wr1-f47.google.com
+ [209.85.221.47])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES128-GCM-SHA256 (128/128 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 6AE293C5530
+	for <linux-arm-msm@vger.kernel.org>; Thu, 26 Mar 2026 10:27:13 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=209.85.221.47
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1774520834; cv=none;
+ b=SM9/2zijvO2t9Fm3AJWpWwXR/A2f+IRLoUl2Qp1A1hFz21w7oQwYK3ovlRzwk4+FKykICqm5C3tUyCK7YCzw1b8Q1O3HypHB6RsKzv0vtq9Ktg5ydh+dhBMadZAZqH28WAf2KrvZjYl5sSkVTjiyRcsPAlS40H0zaoMR1YT7hS4=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1774520834; c=relaxed/simple;
+	bh=Q8g+dmyFf1oErSWuQHNucIhfVfVOZgXSMdSNemqqcCM=;
+	h=From:Date:Subject:MIME-Version:Content-Type:Message-Id:References:
+	 In-Reply-To:To:Cc;
+ b=A7MuHif32V62Bni23ekuMqvCPEpZ3DlDHVeEp27ST7A2fgBpQ26/9scuFCuMtcafgLG57XDDg6JLFkRaoRhfE8oWfzc9YeY2Buvqc3c2Hx6kegwK1laFcdLfhbyxvMCnuZp1jxo2xTFzVyumkp6ngaZTLntibJmavO9Cm1M5Vwo=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org;
+ spf=pass smtp.mailfrom=linaro.org;
+ dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b=dMt//jnQ; arc=none smtp.client-ip=209.85.221.47
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b="dMt//jnQ"
+Received: by mail-wr1-f47.google.com with SMTP id
+ ffacd0b85a97d-439b9cf8cb5so736287f8f.0
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 26 Mar 2026 03:27:13 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1774520832; x=1775125632;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to;
+        bh=RR6dNrqowAF8KlOhi+bFuPgwocDMrBUnZUXIhi4XQ4o=;
+        b=dMt//jnQy/PUj1fAKQyhLeEEiP8Z3f0c5UZpkBrLFmEWsp0xJJBq+5DsMzKyqfkBif
+         fdGJFJ4aK8o6g5D5hXND2UsGeNOAtfQXO9FoQDYmAgMgJ72lypGDrn5uZ1RJXaZ9GhaC
+         xSsfI7PrBLr4ODN47buQsCvkrt3HfNMDeDbZqZ6TkUDVf8PofOzqJiayxpHyTIViRJsq
+         IMyEclNucKjkF3PQtqvfQL663aY0Igjo1lih+KgxQPcsQRalzbUSJQHPWea28Nm7XZBT
+         qnVHXIZ0XgxkPE8EjiiECYPCXkjKr7w71I99z4kPoYeSUyhH7A/OJmd9NsP8xSczcoV7
+         V38Q==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20251104; t=1774520832; x=1775125632;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to;
+        bh=RR6dNrqowAF8KlOhi+bFuPgwocDMrBUnZUXIhi4XQ4o=;
+        b=tYhTZL2G3AriGZL8EyjC0hOj8M1brPyZHrTZc/npcHBvg2kluuHn0DWvEDL4C2Wpgi
+         cbpHs0U6rmJKMYxJ80awDb3GOBEDKSAMWO0YI6b71ZNiN3mcNUPD+x3QTNzADGO5tokH
+         2DEyTT72d4id1VWxw7UUamETYCa3Sa48ZV6OQvwsiIXcUnxGNCNmOJa6hadeAEhg9B6Y
+         XDJD6zB8Nam7JaHkFSuIaCzLuV0copVdWkEm6k3Lr6GKshMtvA9BKFmsyhs0N41GhRje
+         WmUnIraBibU+u+WztHo7tQMm6XZFNz3/Sy6HEPJfVcD2JTW/k00OftOxYEbJoG7EJELy
+         cTtQ==
+X-Gm-Message-State: AOJu0YzQv/DS2ne355IzAntdOaLzgiTaAKwrlAESv/7J1xNWHyK+dWjI
+	JJCc4F/2eMdy9ubh/mGF4Y0po/pQ7/BSXJXRfDXvkFES2cmpnwqQUJNfbupnaJVUYiQ=
+X-Gm-Gg: ATEYQzyKg+gMWYH96C86rU5kNwHE0mp+q4DzAkYYYDZy1JPKPzCoNRKgnRUslut0inX
+	nQym7XoP0zUsm7WBJuvUZT8meDt8zfBqvX49uqD6vIFocUct1ySHWtiqhckeVnNjCFbEZQ4FANB
+	fxwglDCGNlwJ7LcX/br+iDt/EnBZsyqBONkM34KrcYODpswwaubFCJ8/DMDl9ebKuabpXfV18st
+	T3Z3Y0SwblRWAyQ1s+zPDk0C/ny/IH1iZa7+lUb7p+h7O/tBdwpbJnlHCuv8JJlNtFpNRpL5lUw
+	G9VdmM7B0qwFWN00D8q4iTXzIjBzgpT6oFE3KhKe806YZQXBcInaqpF2/Uq2vNBaSj34zLpRy9K
+	G2Z8uHHqsWDxt7cXiPUqhuK2lsM+E/45xzFBiDOTYHXtrp1l2m7YMrVFJh3k4B40doRAmGTtIdw
+	pymKVMm9LGeowIvVN0M0XcU0BB1i8L5J05oQ==
+X-Received: by 2002:a5d:5d0a:0:b0:439:cd10:aaf1 with SMTP id
+ ffacd0b85a97d-43b88a960a6mr9871040f8f.53.1774520831779;
+        Thu, 26 Mar 2026 03:27:11 -0700 (PDT)
+Received: from [192.168.0.35] ([109.76.111.26])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-43b919cf2d3sm6912278f8f.19.2026.03.26.03.27.10
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 26 Mar 2026 03:27:10 -0700 (PDT)
+From: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Date: Thu, 26 Mar 2026 10:27:38 +0000
+Subject: [PATCH v3 01/11] arm64: dts: qcom: x1e80100: Add CAMCC block
+ definition
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+Message-Id: <20260326-x1e-camss-csi2-phy-dtsi-v3-1-1d5a9306116a@linaro.org>
+References: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+In-Reply-To: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Rob Herring <robh@kernel.org>,
+ Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-kernel@vger.kernel.org, Bryan O'Donoghue <bryan.odonoghue@linaro.org>,
+ Vladimir Zapolskiy <vladimir.zapolskiy@linaro.org>,
+ Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=openpgp-sha256; l=1761;
+ i=bryan.odonoghue@linaro.org; h=from:subject:message-id;
+ bh=Q8g+dmyFf1oErSWuQHNucIhfVfVOZgXSMdSNemqqcCM=;
+ b=owEBbQKS/ZANAwAKASJxO7Ohjcg6AcsmYgBpxQobvnsH/NDTpUPQPEtXvF6adHwLHfEfAknNy
+ DqGkSlw/NaJAjMEAAEKAB0WIQTmk/sqq6Nt4Rerb7QicTuzoY3IOgUCacUKGwAKCRAicTuzoY3I
+ OrOJEACkMXUyveAfq4tUVFdVlXJb5eA1lcnmXR8z8qnTITS8Pzcjjs14qg2qt+n9LSOfHlMRoGj
+ syGx+zlzszEdbR2GKzE5opMpwSwhIboNIWFGP1hLEi4yBtdnK0OMTJX1JHEqTtz3GzpZZppPRPI
+ bgwIk8S4N7MmvDbjC+FmWMRVKfwORPDAFGFScfiYJ94EBfEtpBsDYdiXo4Jq8TnOEbITY6kgmxX
+ 0EaVHcRhr0vy5xBm4Y0ZRlyW6/BVWRJ2DCcg8e/SZLlwBKJpcYrhjLSzMeap0+tvHS8CPr9khpC
+ opZ0/VlFncIpJKTaMlhkQ1iewKGqGb0X/Y7uwjmujLs/vhnpxscB7YYCtL9nVp3maQ2sCFNuLfs
+ hXncbSTKSfANo0geiQzpjKkyqxRCXvHWl8q3U0+RHITTgeKd6oFlOZrkvWhxgeejHWwSwWOPupj
+ 3ik1/QR8vtOKiJMVt5fYfaWALFkavRvKyAsds35AUVRfcEsegXm22OhUALJLDg2dbxac0V6HyWd
+ 6Nluh6Rrx4wY6nEx7ntW2j1PzJBvDqbP1y6n2ja43/uPZwDbb7cHUpPFZTI0o/48oBZaW0Ob3Yk
+ jmXi26shais3wj9T3lhIl5hu7GpIsmAr92anIGGXw1veGpZ7g/xnyLmnW5lkaVkhV7FmhIDQawR
+ m6yQPFA5B+/hRoQ==
+X-Developer-Key: i=bryan.odonoghue@linaro.org; a=openpgp;
+ fpr=E693FB2AABA36DE117AB6FB422713BB3A18DC83A
+
+Add the CAMCC block for x1e80100. The x1e80100 CAMCC block is an iteration
+of previous CAMCC blocks with the exception of having two required
+power-domains not just one.
+
+Reviewed-by: Vladimir Zapolskiy <vladimir.zapolskiy@linaro.org>
+Reviewed-by: Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>
+Signed-off-by: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Reviewed-by: Abel Vesa <abel.vesa@oss.qualcomm.com>
+---
+ arch/arm64/boot/dts/qcom/hamoa.dtsi | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/hamoa.dtsi b/arch/arm64/boot/dts/qcom/hamoa.dtsi
+index db65c392e6189..029ec012d0a94 100644
+--- a/arch/arm64/boot/dts/qcom/hamoa.dtsi
++++ b/arch/arm64/boot/dts/qcom/hamoa.dtsi
+@@ -6,6 +6,7 @@
+ #include <dt-bindings/clock/qcom,rpmh.h>
+ #include <dt-bindings/clock/qcom,sc8280xp-lpasscc.h>
+ #include <dt-bindings/clock/qcom,sm8450-videocc.h>
++#include <dt-bindings/clock/qcom,x1e80100-camcc.h>
+ #include <dt-bindings/clock/qcom,x1e80100-dispcc.h>
+ #include <dt-bindings/clock/qcom,x1e80100-gcc.h>
+ #include <dt-bindings/clock/qcom,x1e80100-gpucc.h>
+@@ -5464,6 +5465,22 @@ videocc: clock-controller@aaf0000 {
+ 			#power-domain-cells = <1>;
+ 		};
+ 
++		camcc: clock-controller@ade0000 {
++			compatible = "qcom,x1e80100-camcc";
++			reg = <0 0x0ade0000 0 0x20000>;
++			clocks = <&gcc GCC_CAMERA_AHB_CLK>,
++				 <&bi_tcxo_div2>,
++				 <&bi_tcxo_ao_div2>,
++				 <&sleep_clk>;
++			power-domains = <&rpmhpd RPMHPD_MXC>,
++					<&rpmhpd RPMHPD_MMCX>;
++			required-opps = <&rpmhpd_opp_low_svs>,
++					<&rpmhpd_opp_low_svs>;
++			#clock-cells = <1>;
++			#reset-cells = <1>;
++			#power-domain-cells = <1>;
++		};
++
+ 		mdss: display-subsystem@ae00000 {
+ 			compatible = "qcom,x1e80100-mdss";
+ 			reg = <0 0x0ae00000 0 0x1000>;
+
+From patchwork Thu Mar 26 10:27:39 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Patchwork-Id: 14497096
+Received: from mail-wr1-f53.google.com (mail-wr1-f53.google.com
+ [209.85.221.53])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES128-GCM-SHA256 (128/128 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id D2E533C7DF7
+	for <linux-arm-msm@vger.kernel.org>; Thu, 26 Mar 2026 10:27:14 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=209.85.221.53
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1774520836; cv=none;
+ b=hDveNxHI6ft1WGjKMxCCHKEPaId+W+/dW41b+u6gH7NS5qp5IyYtsec+3Hklr6yvBBYinLXUtyqINvRnl7wGNg1eEMU4ZVW9GIWGM0xATATWc7INUZMZe/xKnP/jEKOT6qod87jqtKAkawYtTnNClczk7El62Z5RMVDQiaquJVc=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1774520836; c=relaxed/simple;
+	bh=89pCG9foB/aUmIOQftGcQVpa85kxE85oYki4tXopqsk=;
+	h=From:Date:Subject:MIME-Version:Content-Type:Message-Id:References:
+	 In-Reply-To:To:Cc;
+ b=ibDhhiIRs+k/L+VuFtDvolwZnwTK53ftGpxLeNW/NEzZuy5LPqGXy7+H1AMiV+QOgwdu6Lxm/4ENInD1Zxow90Zi8zWl+HYdF744ChgPXi3PGBgAnmTTQPbxNUtuL+oZd/8t+rSV50Oi0k/yylUulzNGDwLh/hhtKMLALseGqBo=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org;
+ spf=pass smtp.mailfrom=linaro.org;
+ dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b=gYG9mvMb; arc=none smtp.client-ip=209.85.221.53
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b="gYG9mvMb"
+Received: by mail-wr1-f53.google.com with SMTP id
+ ffacd0b85a97d-43b527ac5d0so394562f8f.2
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 26 Mar 2026 03:27:14 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1774520833; x=1775125633;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to;
+        bh=KvhMcTkFeg87VPIJT1Cy/Iqmh/F0pkytp6qTG1E/Oh4=;
+        b=gYG9mvMbJIW/9XZg+poyr2RBuNgUG7B8Wfn9HFtURG32IoQvdG8DOzii5ML/ALv0Rv
+         E8ku90Gzpvz42qqqvXp61Iue99g7O3Uh/3ov7rJwMpX4KLZq5Qhkd4/beqbstoej0QQO
+         2iPFJ9pwSXWVPgdZCiyIjWdF8GuOZTbqBIIGHfHhJMjFRjRxIqTyLIJBiYNhesn0z/w6
+         OQUH2VmXZT3YV4na0SCf80lLSj05ErzPUY5Bgq/pujB0sQawZEiDqJ5NReccJBOysmw1
+         8PBpxBI/9cccUdp5a7W1cer/DYcHqwC9dQUkCrV0DscSS5IgJkLCYPYFQNPOAfNi3QPo
+         0vjw==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20251104; t=1774520833; x=1775125633;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to;
+        bh=KvhMcTkFeg87VPIJT1Cy/Iqmh/F0pkytp6qTG1E/Oh4=;
+        b=irtf+aT4jYUZp7ptpxwAn1UQ/gwJHbckOlyF5F35YXI/WrMg1SZCG0FfT4pXEojJBL
+         eSzcuL7PduZR6ZsbjakwIu1koZUkuVCAtettEEUkLISVJOn7PD3UYBD/0cnq6w1bJRTK
+         0PgO2GgeetmBl0JbfEdtDhoA2IovIfhmL8YkeBsBJZYWCoTJRxGwQYXkUmpnQZyrU9yy
+         IMMZgjAKjq2E195vw6ag1i8NJOoODjcDw/oX1nM22AfpHJrIG0S95zF3ew8yzsHgCD0/
+         AEPYyqFnpDU6LCbQ+PNBZXBRtjrmiUHKiSFFkKl81VrKC1KXYyXMHhar67hGjB4PPr28
+         5Ueg==
+X-Gm-Message-State: AOJu0YxXq00BMcG3Fs6osmaH4YR3t9kyjI5tRy86UE0OUEYrjMmksj5h
+	PXfcB65gL0V1aHaJsbWP194I2gCF/yGns0I9kuHqt9lTodJpxGu6uvRk3mTTkaUJsVVFZI2Hd3v
+	DCAl7
+X-Gm-Gg: ATEYQzzmB2FDHowmQbjDPw2R5qEPlX0kGPQ37ufxYlf1KskAutoyeIdKJ9OA01GJupx
+	WcUw2aBniCdG6mVlWtmc3TIDBjbb4fPgrY24/aYD3qJjaZhwppdYaUP7ZkUGwPcvdEG+V0R6pQJ
+	xxM/g6Ppe634+p08MMdnENmrRI55B7T5syh4QCmCr2F0Z0K98caWNvg9ykFqS904nxLTgtIWKaH
+	+h4pkl8oujUwK4dXJYXnFIaQfGw7xHGvaFGUDurX+UrY/Ip7Dg9THgAkIiEDlSSqQhDMHybl23Y
+	jnSgkgo3bKO2+McGU2aHrq1KFABrj+rf5FX9+pMgp69eCg1QJyjxsARtbUdssjb1PpyObICh9fr
+	/lzCsTeyQRdC9t9TJYORlE5lOyj1/Fs5LfbYnMLT+SNaSC5N+KKeYDZYrAxeR+L1JGFX56uKmb3
+	4QNOgAPZ/tMSG5PaceC0cl6w/SdUq/K7sfLA==
+X-Received: by 2002:a05:600c:3e10:b0:485:3baa:af14 with SMTP id
+ 5b1f17b1804b1-48716042a26mr101115875e9.18.1774520833109;
+        Thu, 26 Mar 2026 03:27:13 -0700 (PDT)
+Received: from [192.168.0.35] ([109.76.111.26])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-43b919cf2d3sm6912278f8f.19.2026.03.26.03.27.11
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 26 Mar 2026 03:27:12 -0700 (PDT)
+From: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Date: Thu, 26 Mar 2026 10:27:39 +0000
+Subject: [PATCH v3 02/11] arm64: dts: qcom: x1e80100: Add CCI definitions
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+Message-Id: <20260326-x1e-camss-csi2-phy-dtsi-v3-2-1d5a9306116a@linaro.org>
+References: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+In-Reply-To: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Rob Herring <robh@kernel.org>,
+ Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-kernel@vger.kernel.org, Bryan O'Donoghue <bryan.odonoghue@linaro.org>,
+ Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>,
+ Vladimir Zapolskiy <vladimir.zapolskiy@linaro.org>
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=openpgp-sha256; l=5073;
+ i=bryan.odonoghue@linaro.org; h=from:subject:message-id;
+ bh=89pCG9foB/aUmIOQftGcQVpa85kxE85oYki4tXopqsk=;
+ b=owEBbQKS/ZANAwAKASJxO7Ohjcg6AcsmYgBpxQobYV9NK/v6H+KJyHfDspxQBnyumiDeKs2gX
+ 3fgS6RSwjmJAjMEAAEKAB0WIQTmk/sqq6Nt4Rerb7QicTuzoY3IOgUCacUKGwAKCRAicTuzoY3I
+ OvWVD/0c5U7qv6Th3DucPL9AP22qLyUSKR2ejuPwDB5awi6K3RL8b6Bl9TapTFpJNphc4c/uVgS
+ hxaFIYIAkpY7Cm6OAqcAU0wlGqkRkusK5QN2Guv2DjOJpuzAo7Pqc2lQBIKdR5f3vLsHp4SzlXI
+ zCDJvVhBEx/IgvF/03YBVXwRCObNYwjgt89yHGfhPkgPG6D8D8unP9/p+EEANav5SSbZE8Azp/R
+ +KStdczQCq70rMc5dbFOdgOkNsT+xfJr8SblCgRo/x4Ahn8+DHsMVZUDGufGmA1pt2aCk9UB4LO
+ 0+MehREKqZ2Qh82y2NZ71IQ3PGDwJUD3d8BmzA5EwHY9p0PHuY9ttR9sbravNcFE3Arn7/V+f5W
+ 1V0mX/kXnsTGEayXuJG3NvdNH5tKdn5Nx5eU7Y7Gk1fmBwIEDqzGdCTFBH7hV+KFOmzsyaN6e9x
+ wVP6/SLR9eQH5zfdKqMnSiDQNpmNBSH4YTBrYrY1X2IosVxTXZnZVW5d5TuAorzxdUWvvjbw+rn
+ SDEvbUvHxBRydPcCOk7zfqTkOgp/qznJpEWG3fw4F4lD8SOoWNVKyf+iU52M9RSFabtKBlcJ9Rq
+ 8LOf9AkbhmnSjAkqzBOn+OURww1KAidpCmty4XYWa9g1AwJUNqnXdeiyEm4zfGiPd1b0L6t0hqe
+ RtCFZ28xRfjPe+A==
+X-Developer-Key: i=bryan.odonoghue@linaro.org; a=openpgp;
+ fpr=E693FB2AABA36DE117AB6FB422713BB3A18DC83A
+
+Add in two CCI buses.
+
+One bus has two CCI bus master pinouts:
+cci_i2c_sda0 = gpio101
+cci_i2c_scl0 = gpio102
+
+cci_i2c_sda1 = gpio103
+cci_i2c_scl1 = gpio104
+
+The second bus has two CCI bus master pinouts:
+cci_i2c_sda2 = gpio105
+cci_i2c_scl2 = gpio106
+
+aon_cci_i2c_sda3 = gpio235
+aon_cci_i2c_scl3 = gpio236
+
+Reviewed-by: Konrad Dybcio <konrad.dybcio@oss.qualcomm.com>
+Reviewed-by: Vladimir Zapolskiy <vladimir.zapolskiy@linaro.org>
+Signed-off-by: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Reviewed-by: Abel Vesa <abel.vesa@oss.qualcomm.com>
+---
+ arch/arm64/boot/dts/qcom/hamoa.dtsi | 150 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 150 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/hamoa.dtsi b/arch/arm64/boot/dts/qcom/hamoa.dtsi
+index 029ec012d0a94..38f9da6ad9ca5 100644
+--- a/arch/arm64/boot/dts/qcom/hamoa.dtsi
++++ b/arch/arm64/boot/dts/qcom/hamoa.dtsi
+@@ -5465,6 +5465,84 @@ videocc: clock-controller@aaf0000 {
+ 			#power-domain-cells = <1>;
+ 		};
+ 
++		cci0: cci@ac15000 {
++			compatible = "qcom,x1e80100-cci", "qcom,msm8996-cci";
++			reg = <0 0x0ac15000 0 0x1000>;
++
++			interrupts = <GIC_SPI 460 IRQ_TYPE_EDGE_RISING>;
++
++			clocks = <&camcc CAM_CC_CAMNOC_AXI_RT_CLK>,
++				 <&camcc CAM_CC_CPAS_AHB_CLK>,
++				 <&camcc CAM_CC_CCI_0_CLK>;
++			clock-names = "camnoc_axi",
++				      "cpas_ahb",
++				      "cci";
++
++			power-domains = <&camcc CAM_CC_TITAN_TOP_GDSC>;
++
++			pinctrl-0 = <&cci0_default>;
++			pinctrl-1 = <&cci0_sleep>;
++			pinctrl-names = "default", "sleep";
++
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			status = "disabled";
++
++			cci0_i2c0: i2c-bus@0 {
++				reg = <0>;
++				clock-frequency = <1000000>;
++				#address-cells = <1>;
++				#size-cells = <0>;
++			};
++
++			cci0_i2c1: i2c-bus@1 {
++				reg = <1>;
++				clock-frequency = <1000000>;
++				#address-cells = <1>;
++				#size-cells = <0>;
++			};
++		};
++
++		cci1: cci@ac16000 {
++			compatible = "qcom,x1e80100-cci", "qcom,msm8996-cci";
++			reg = <0 0x0ac16000 0 0x1000>;
++
++			interrupts = <GIC_SPI 271 IRQ_TYPE_EDGE_RISING>;
++
++			clocks = <&camcc CAM_CC_CAMNOC_AXI_RT_CLK>,
++				 <&camcc CAM_CC_CPAS_AHB_CLK>,
++				 <&camcc CAM_CC_CCI_1_CLK>;
++			clock-names = "camnoc_axi",
++				      "cpas_ahb",
++				      "cci";
++
++			power-domains = <&camcc CAM_CC_TITAN_TOP_GDSC>;
++
++			pinctrl-0 = <&cci1_default>;
++			pinctrl-1 = <&cci1_sleep>;
++			pinctrl-names = "default", "sleep";
++
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			status = "disabled";
++
++			cci1_i2c0: i2c-bus@0 {
++				reg = <0>;
++				clock-frequency = <1000000>;
++				#address-cells = <1>;
++				#size-cells = <0>;
++			};
++
++			cci1_i2c1: i2c-bus@1 {
++				reg = <1>;
++				clock-frequency = <1000000>;
++				#address-cells = <1>;
++				#size-cells = <0>;
++			};
++		};
++
+ 		camcc: clock-controller@ade0000 {
+ 			compatible = "qcom,x1e80100-camcc";
+ 			reg = <0 0x0ade0000 0 0x20000>;
+@@ -6115,6 +6193,78 @@ tlmm: pinctrl@f100000 {
+ 			gpio-ranges = <&tlmm 0 0 239>;
+ 			wakeup-parent = <&pdc>;
+ 
++			cci0_default: cci0-default-state {
++				cci0_i2c0_default: cci0-i2c0-default-pins {
++					/* cci_i2c_sda0, cci_i2c_scl0 */
++					pins = "gpio101", "gpio102";
++					function = "cci_i2c";
++					drive-strength = <2>;
++					bias-pull-up;
++				};
++
++				cci0_i2c1_default: cci0-i2c1-default-pins {
++					/* cci_i2c_sda1, cci_i2c_scl1 */
++					pins = "gpio103", "gpio104";
++					function = "cci_i2c";
++					drive-strength = <2>;
++					bias-pull-up;
++				};
++			};
++
++			cci0_sleep: cci0-sleep-state {
++				cci0_i2c0_sleep: cci0-i2c0-sleep-pins {
++					/* cci_i2c_sda0, cci_i2c_scl0 */
++					pins = "gpio101", "gpio102";
++					function = "cci_i2c";
++					drive-strength = <2>;
++					bias-pull-down;
++				};
++
++				cci0_i2c1_sleep: cci0-i2c1-sleep-pins {
++					/* cci_i2c_sda1, cci_i2c_scl1 */
++					pins = "gpio103", "gpio104";
++					function = "cci_i2c";
++					drive-strength = <2>;
++					bias-pull-down;
++				};
++			};
++
++			cci1_default: cci1-default-state {
++				cci1_i2c0_default: cci1-i2c0-default-pins {
++					/* cci_i2c_sda2, cci_i2c_scl2 */
++					pins = "gpio105", "gpio106";
++					function = "cci_i2c";
++					drive-strength = <2>;
++					bias-pull-up;
++				};
++
++				cci1_i2c1_default: cci1-i2c1-default-pins {
++					/* aon_cci_i2c_sda3, aon_cci_i2c_scl3 */
++					pins = "gpio235", "gpio236";
++					function = "aon_cci";
++					drive-strength = <2>;
++					bias-pull-up;
++				};
++			};
++
++			cci1_sleep: cci1-sleep-state {
++				cci1_i2c0_sleep: cci1-i2c0-sleep-pins {
++					/* cci_i2c_sda2, cci_i2c_scl2 */
++					pins = "gpio105", "gpio106";
++					function = "cci_i2c";
++					drive-strength = <2>;
++					bias-pull-down;
++				};
++
++				cci1_i2c1_sleep: cci1-i2c1-sleep-pins {
++					/* aon_cci_i2c_sda3, aon_cci_i2c_scl3 */
++					pins = "gpio235", "gpio236";
++					function = "aon_cci";
++					drive-strength = <2>;
++					bias-pull-down;
++				};
++			};
++
+ 			edp0_hpd_default: edp0-hpd-default-state {
+ 				pins = "gpio119";
+ 				function = "edp0_hot";
+
+From patchwork Thu Mar 26 10:27:40 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Patchwork-Id: 14497098
+Received: from mail-wr1-f41.google.com (mail-wr1-f41.google.com
+ [209.85.221.41])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES128-GCM-SHA256 (128/128 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 514D33C9444
+	for <linux-arm-msm@vger.kernel.org>; Thu, 26 Mar 2026 10:27:16 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=209.85.221.41
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1774520839; cv=none;
+ b=RmbImfSyXBZypS61/klYoANHhdzYrmQCGlV4Y7edwn3H9AIRYvmAG4UwBBl8wEgvVoKaUNuGQKXKki6HG2DNyJLfRqMXCeEzDEks0BIVt9b/UDoGWF3s7DgLnuEeDNcvhPo7wP9t/+AD46xpGmorBKXxTSvnIv2y/YLe3exhZj4=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1774520839; c=relaxed/simple;
+	bh=K0XUGrD5+VXgvb0goOQpiva/KqZ/ELAp73Gm7bK1j6M=;
+	h=From:Date:Subject:MIME-Version:Content-Type:Message-Id:References:
+	 In-Reply-To:To:Cc;
+ b=ddusnksPoKuQLD9QP/XCUb5GsVcyPFM8m3X34eW5Z6dIVkUattc4WNPH32+uIDbm9NB/YEf6kX8DGpJiBNESBKZYJfghFEY/YPNf4pwOnGhBYj8Wrsk7bCB35lESdP81SspN5PZ+KopcboITGadrlVjqw1k0YbWiZsPJfgadxCE=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org;
+ spf=pass smtp.mailfrom=linaro.org;
+ dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b=iHt/CdxL; arc=none smtp.client-ip=209.85.221.41
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b="iHt/CdxL"
+Received: by mail-wr1-f41.google.com with SMTP id
+ ffacd0b85a97d-439b2965d4bso605901f8f.2
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 26 Mar 2026 03:27:16 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1774520835; x=1775125635;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to;
+        bh=xFH6znvuyd5xKzl6HZV5WXUXeZh+v+g+G9umkMozHAc=;
+        b=iHt/CdxLLYTkjo4zjRVY2KaikvUvWJuogSSP/TATr0w5sbqODdPoTutldV3pbRAw2S
+         670IvmZrVyg5hf3GhI82p/9hRDFBgpmJvQmoK0ABYCtgTiCMqLiTVdzdT9U2JKDv7UjW
+         ZcmT/yL4gTcQNq1HFrya6u5ffqWzjfHJl0TXTCKcUN5XiJbFJEeU7x/UfCgsKUKfRg/o
+         3l2uhrCOVwTdwFAzbbBBYxGVJlQreNDj0/yr17nGm2x3beDFi6oJuIlf8fTKM0ohmUaQ
+         57x2p0oN9jFiTH80y8tRyq52jgK0fVGXa6iCbbKmWG5Xyr1rpsE9pv2LSLqvJj5gpHgb
+         Oafg==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20251104; t=1774520835; x=1775125635;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to;
+        bh=xFH6znvuyd5xKzl6HZV5WXUXeZh+v+g+G9umkMozHAc=;
+        b=XCKVa6qci9/yQyaXclixDW4hJK4Y47p95vbOjJu4E4frX4dpctok7+y3KOKewTtB1z
+         pTki+VviuCelMVfgdCf68di/5NKEufwtKgCP6eajY71k4yNzCrI218+ogK8c4IpS8kKl
+         rF2X4UkVTsbAYllDBGM3nGqjjlrXcE6xYqTOonrhz08lP1Z0xuDVi2uRA8fgQPDxeTF8
+         /pF+SVi+yyalsz4bZKlY48W/pa5V1kM3z8JHJltn304l9PXA/0StSVr1L6mZZ7uCWpPK
+         z5IfM3x6N3Mz8Px9owHZizHXcjUdx9M2JVLTUYslKXpyr+P9kZYVQvSrQ1RN0Z5r0hcL
+         4/qw==
+X-Gm-Message-State: AOJu0Yw0DJaXPCLGaHY4dCdksLmvyYPXEoG78qz3jzRukth7x3GN1Idz
+	atExXCYktzdQl1wuo9l9ZpXby0s+iDyg+dqOjpkGOZw5nuePYSEk48ofVgBf2cA8tzk=
+X-Gm-Gg: ATEYQzwoz7vWbhIEfpi3+chL5BCf4RokHAuwzQE7pIMJCfkoEhypMWzn9I5PSk1DJcq
+	x32RwAkyrpCS1h0Zm+gnjFnHrpH41jDg5mTERf2yirHtXP+LVyYTxySxXKMeYFHo6NThWSCDdE0
+	SpVp8hVPGhziO9/AI59qLMJjNzAsph/OhaDjVN2gz5hGsWtpBjQeBu0w3uSADUcmibPzEblTYnT
+	Az4fyhzGDpn36OnjXYdmbIeaEsImNNyo1R2kuUOZ0lmg+JrP1hJRpciXJ63CUxW+eohkLeGwYue
+	9mpgyV45CNZsuBu0/FZRtje+dNrHJV13Pqn9Bdrmbr39oTNfDnHVruVIq8aeg/ZReEbI4OANgG5
+	KuSVFX+EUAIba2pIjf8gFtMww1KKZ5AWFwSaoiGdiiUAHpdUVMkBuGvBaA1SHK2+uz8H0TiXM3K
+	Vb+Q0rdiTRc0fNAq45GdIEt+dqIwzUeJ97Pw==
+X-Received: by 2002:a05:6000:2287:b0:439:d242:e8fe with SMTP id
+ ffacd0b85a97d-43b8898d586mr10627732f8f.11.1774520834494;
+        Thu, 26 Mar 2026 03:27:14 -0700 (PDT)
+Received: from [192.168.0.35] ([109.76.111.26])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-43b919cf2d3sm6912278f8f.19.2026.03.26.03.27.13
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 26 Mar 2026 03:27:13 -0700 (PDT)
+From: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Date: Thu, 26 Mar 2026 10:27:40 +0000
+Subject: [PATCH v3 03/11] arm64: dts: qcom: x1e80100: Add CAMSS block
+ definition
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+Message-Id: <20260326-x1e-camss-csi2-phy-dtsi-v3-3-1d5a9306116a@linaro.org>
+References: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+In-Reply-To: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Rob Herring <robh@kernel.org>,
+ Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-kernel@vger.kernel.org, Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=openpgp-sha256; l=10431;
+ i=bryan.odonoghue@linaro.org; h=from:subject:message-id;
+ bh=K0XUGrD5+VXgvb0goOQpiva/KqZ/ELAp73Gm7bK1j6M=;
+ b=owEBbQKS/ZANAwAKASJxO7Ohjcg6AcsmYgBpxQocuCewVL84DItYug5qMV6u5Lr4Kgm1nzMrW
+ dBg5+te5DqJAjMEAAEKAB0WIQTmk/sqq6Nt4Rerb7QicTuzoY3IOgUCacUKHAAKCRAicTuzoY3I
+ OjBOD/49Tlr5AAyTiqKa0SvrESFBTKBZ6WWfha5YLKcMMdxcDjjIuhGyrCS7j6dmhfX+zIeh4y5
+ Nkg69sFqrF8ebq1yEVKrgoW1NA3Rf1ro27pbXzTTfcPSrbLvocuklrOA8WhZoPVSDQ33T9HGH0V
+ jYEyclBIoJOqemz3CjovyZKCPohLqX4XErNQCPPswDzWvprDQsA3vZH/+IT+AOhJDwfOQcs1v3d
+ Wj2VksYKAuiiZjspSjl0aNECLW1y/Q8vPhwmwSAZg0ofT2qjEi2U7Lk9zyrtdHetOyjm6tPyB1t
+ 7fNZo8Wj7f1bAlgQkv8vtOfeatwUdiGK8cCGq0DCPc9Y+NDDM3GEEDOmhxgpztI/AU2cRXdkH5Y
+ mh3lE2F0R8twtxdtBBWKyNxkJfRNh4+38TmBBuBKoSaZJrgsfw9rXfcHuMD/ipK8EAaijSyQH6o
+ A54aAuJk0ykLt7cEeKZaNrBcBHxThMU6Wz8kuHwVjLQZFev5Fed7wjjoo9wc1vlf9KQWLb3VMc+
+ XtRgV0wB19pS/5jzDCriFW1tMnogWKTebVU0OCvyNhuA9OhVZhi06wOSa9gS9ZkzBX6KUpauMGi
+ UGCEqf0XYcwtl1sjf/b3eScyUo3zcB6cMGHVcwEEdcRbN9la+/M4IwVNkqPuEh9rzGMhckepODC
+ TUGFFs8kYCvHpMA==
+X-Developer-Key: i=bryan.odonoghue@linaro.org; a=openpgp;
+ fpr=E693FB2AABA36DE117AB6FB422713BB3A18DC83A
+
+Add dtsi to describe the xe180100 CAMSS block
+
+4 x CSIPHY
+3 x TPG
+2 x CSID
+2 x CSID Lite
+2 x IFE
+2 x IFE Lite
+
+Signed-off-by: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+---
+ arch/arm64/boot/dts/qcom/hamoa.dtsi | 348 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 348 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/hamoa.dtsi b/arch/arm64/boot/dts/qcom/hamoa.dtsi
+index 38f9da6ad9ca5..9b7c7d30d7093 100644
+--- a/arch/arm64/boot/dts/qcom/hamoa.dtsi
++++ b/arch/arm64/boot/dts/qcom/hamoa.dtsi
+@@ -16,6 +16,8 @@
+ #include <dt-bindings/interconnect/qcom,x1e80100-rpmh.h>
+ #include <dt-bindings/interrupt-controller/arm-gic.h>
+ #include <dt-bindings/mailbox/qcom-ipcc.h>
++#include <dt-bindings/phy/phy.h>
++#include <dt-bindings/phy/phy-qcom-mipi-csi2.h>
+ #include <dt-bindings/phy/phy-qcom-qmp.h>
+ #include <dt-bindings/power/qcom,rpmhpd.h>
+ #include <dt-bindings/power/qcom-rpmpd.h>
+@@ -5543,6 +5545,352 @@ cci1_i2c1: i2c-bus@1 {
+ 			};
+ 		};
+ 
++		camss: isp@acb7000 {
++			compatible = "qcom,x1e80100-camss";
++
++			reg = <0 0x0acb7000 0 0x2000>,
++			      <0 0x0acb9000 0 0x2000>,
++			      <0 0x0acbb000 0 0x2000>,
++			      <0 0x0acc6000 0 0x1000>,
++			      <0 0x0acca000 0 0x1000>,
++			      <0 0x0acb6000 0 0x1000>,
++			      <0 0x0ace4000 0 0x1000>,
++			      <0 0x0ace6000 0 0x1000>,
++			      <0 0x0ace8000 0 0x1000>,
++			      <0 0x0acec000 0 0x4000>,
++			      <0 0x0acf6000 0 0x1000>,
++			      <0 0x0acf7000 0 0x1000>,
++			      <0 0x0acf8000 0 0x1000>,
++			      <0 0x0ac62000 0 0xf000>,
++			      <0 0x0ac71000 0 0xf000>,
++			      <0 0x0acc7000 0 0x2000>,
++			      <0 0x0accb000 0 0x2000>;
++
++			reg-names = "csid0",
++				    "csid1",
++				    "csid2",
++				    "csid_lite0",
++				    "csid_lite1",
++				    "csid_wrapper",
++				    "csiphy0",
++				    "csiphy1",
++				    "csiphy2",
++				    "csiphy4",
++				    "csitpg0",
++				    "csitpg1",
++				    "csitpg2",
++				    "vfe0",
++				    "vfe1",
++				    "vfe_lite0",
++				    "vfe_lite1";
++
++			clocks = <&camcc CAM_CC_CAMNOC_AXI_NRT_CLK>,
++				 <&camcc CAM_CC_CAMNOC_AXI_RT_CLK>,
++				 <&camcc CAM_CC_CORE_AHB_CLK>,
++				 <&camcc CAM_CC_CPAS_AHB_CLK>,
++				 <&camcc CAM_CC_CPAS_FAST_AHB_CLK>,
++				 <&camcc CAM_CC_CPAS_IFE_0_CLK>,
++				 <&camcc CAM_CC_CPAS_IFE_1_CLK>,
++				 <&camcc CAM_CC_CPAS_IFE_LITE_CLK>,
++				 <&camcc CAM_CC_CPHY_RX_CLK_SRC>,
++				 <&camcc CAM_CC_CSID_CLK>,
++				 <&camcc CAM_CC_CSID_CSIPHY_RX_CLK>,
++				 <&camcc CAM_CC_CSIPHY0_CLK>,
++				 <&camcc CAM_CC_CSI0PHYTIMER_CLK>,
++				 <&camcc CAM_CC_CSIPHY1_CLK>,
++				 <&camcc CAM_CC_CSI1PHYTIMER_CLK>,
++				 <&camcc CAM_CC_CSIPHY2_CLK>,
++				 <&camcc CAM_CC_CSI2PHYTIMER_CLK>,
++				 <&camcc CAM_CC_CSIPHY4_CLK>,
++				 <&camcc CAM_CC_CSI4PHYTIMER_CLK>,
++				 <&gcc GCC_CAMERA_HF_AXI_CLK>,
++				 <&gcc GCC_CAMERA_SF_AXI_CLK>,
++				 <&camcc CAM_CC_IFE_0_CLK>,
++				 <&camcc CAM_CC_IFE_0_FAST_AHB_CLK>,
++				 <&camcc CAM_CC_IFE_1_CLK>,
++				 <&camcc CAM_CC_IFE_1_FAST_AHB_CLK>,
++				 <&camcc CAM_CC_IFE_LITE_CLK>,
++				 <&camcc CAM_CC_IFE_LITE_AHB_CLK>,
++				 <&camcc CAM_CC_IFE_LITE_CPHY_RX_CLK>,
++				 <&camcc CAM_CC_IFE_LITE_CSID_CLK>;
++
++			clock-names = "camnoc_nrt_axi",
++				      "camnoc_rt_axi",
++				      "core_ahb",
++				      "cpas_ahb",
++				      "cpas_fast_ahb",
++				      "cpas_vfe0",
++				      "cpas_vfe1",
++				      "cpas_vfe_lite",
++				      "cphy_rx_clk_src",
++				      "csid",
++				      "csid_csiphy_rx",
++				      "csiphy0",
++				      "csiphy0_timer",
++				      "csiphy1",
++				      "csiphy1_timer",
++				      "csiphy2",
++				      "csiphy2_timer",
++				      "csiphy4",
++				      "csiphy4_timer",
++				      "gcc_axi_hf",
++				      "gcc_axi_sf",
++				      "vfe0",
++				      "vfe0_fast_ahb",
++				      "vfe1",
++				      "vfe1_fast_ahb",
++				      "vfe_lite",
++				      "vfe_lite_ahb",
++				      "vfe_lite_cphy_rx",
++				      "vfe_lite_csid";
++
++			interrupts = <GIC_SPI 464 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 466 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 431 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 468 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 359 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 477 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 478 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 479 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 122 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 465 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 467 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 469 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 360 IRQ_TYPE_EDGE_RISING>;
++
++			interrupt-names = "csid0",
++					  "csid1",
++					  "csid2",
++					  "csid_lite0",
++					  "csid_lite1",
++					  "csiphy0",
++					  "csiphy1",
++					  "csiphy2",
++					  "csiphy4",
++					  "vfe0",
++					  "vfe1",
++					  "vfe_lite0",
++					  "vfe_lite1";
++
++			interconnects = <&gem_noc MASTER_APPSS_PROC QCOM_ICC_TAG_ACTIVE_ONLY
++					 &config_noc SLAVE_CAMERA_CFG QCOM_ICC_TAG_ACTIVE_ONLY>,
++					<&mmss_noc MASTER_CAMNOC_HF QCOM_ICC_TAG_ALWAYS
++					 &mc_virt SLAVE_EBI1 QCOM_ICC_TAG_ALWAYS>,
++					<&mmss_noc MASTER_CAMNOC_SF QCOM_ICC_TAG_ALWAYS
++					 &mc_virt SLAVE_EBI1 QCOM_ICC_TAG_ALWAYS>,
++					<&mmss_noc MASTER_CAMNOC_ICP QCOM_ICC_TAG_ALWAYS
++					 &mc_virt SLAVE_EBI1 QCOM_ICC_TAG_ALWAYS>;
++			interconnect-names = "ahb",
++					     "hf_mnoc",
++					     "sf_mnoc",
++					     "sf_icp_mnoc";
++
++			iommus = <&apps_smmu 0x800 0x60>,
++				 <&apps_smmu 0x820 0x60>,
++				 <&apps_smmu 0x840 0x60>,
++				 <&apps_smmu 0x860 0x60>,
++				 <&apps_smmu 0x18a0 0x0>;
++
++			#address-cells = <2>;
++			#size-cells = <2>;
++			ranges;
++
++			phys = <&csiphy0 PHY_QCOM_CSI2_MODE_DPHY>,
++			       <&csiphy1 PHY_QCOM_CSI2_MODE_DPHY>,
++			       <&csiphy2 PHY_QCOM_CSI2_MODE_DPHY>,
++			       <&csiphy4 PHY_QCOM_CSI2_MODE_DPHY>;
++			phy-names = "csiphy0",
++				    "csiphy1",
++				    "csiphy2",
++				    "csiphy4";
++
++			power-domains = <&camcc CAM_CC_IFE_0_GDSC>,
++					<&camcc CAM_CC_IFE_1_GDSC>,
++					<&camcc CAM_CC_TITAN_TOP_GDSC>;
++			power-domain-names = "ife0",
++					     "ife1",
++					     "top";
++
++			status = "disabled";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++					#address-cells = <1>;
++					#size-cells = <0>;
++					camss_csiphy0_inep0: endpoint@0 {
++						reg = <0>;
++					};
++				};
++
++				port@1 {
++					reg = <1>;
++					#address-cells = <1>;
++					#size-cells = <0>;
++					camss_csiphy1_inep0: endpoint@0 {
++						reg = <0>;
++					};
++				};
++
++				port@2 {
++					reg = <2>;
++					#address-cells = <1>;
++					#size-cells = <0>;
++					camss_csiphy2_inep0: endpoint@0 {
++						reg = <0>;
++					};
++				};
++
++				port@3 {
++					reg = <3>;
++					#address-cells = <1>;
++					#size-cells = <0>;
++					camss_csiphy4_inep0: endpoint@0 {
++						reg = <0>;
++					};
++				};
++			};
++
++			csiphy0: phy@ace4000 {
++				compatible = "qcom,x1e80100-csi2-phy";
++				reg = <0 0x0ace4000 0 0x2000>;
++
++				clocks = <&camcc CAM_CC_CSIPHY0_CLK>,
++					 <&camcc CAM_CC_CSI0PHYTIMER_CLK>;
++				clock-names = "core",
++					      "timer";
++
++				operating-points-v2 = <&csiphy_mxc_opp_table>;
++
++				interrupts = <GIC_SPI 477 IRQ_TYPE_EDGE_RISING>;
++
++				power-domains = <&rpmhpd RPMHPD_MXC>,
++						<&rpmhpd RPMHPD_MMCX>;
++				power-domain-names = "mx",
++						     "mmcx";
++
++				#phy-cells = <1>;
++
++				status = "disabled";
++			};
++
++			csiphy1: phy@ace6000 {
++				compatible = "qcom,x1e80100-csi2-phy";
++				reg = <0 0x0ace6000 0 0x2000>;
++
++				clocks = <&camcc CAM_CC_CSIPHY1_CLK>,
++					 <&camcc CAM_CC_CSI1PHYTIMER_CLK>;
++				clock-names = "core",
++					      "timer";
++
++				operating-points-v2 = <&csiphy_mxc_opp_table>;
++
++				interrupts = <GIC_SPI 478 IRQ_TYPE_EDGE_RISING>;
++
++				power-domains = <&rpmhpd RPMHPD_MXC>,
++						<&rpmhpd RPMHPD_MMCX>;
++				power-domain-names = "mx",
++						     "mmcx";
++
++				#phy-cells = <1>;
++
++				status = "disabled";
++			};
++
++			csiphy2: phy@ace8000 {
++				compatible = "qcom,x1e80100-csi2-phy";
++				reg = <0 0x0ace8000 0 0x2000>;
++
++				clocks = <&camcc CAM_CC_CSIPHY2_CLK>,
++					 <&camcc CAM_CC_CSI2PHYTIMER_CLK>;
++				clock-names = "core",
++					      "timer";
++
++				operating-points-v2 = <&csiphy_mxc_opp_table>;
++
++				interrupts = <GIC_SPI 479 IRQ_TYPE_EDGE_RISING>;
++
++				power-domains = <&rpmhpd RPMHPD_MXC>,
++						<&rpmhpd RPMHPD_MMCX>;
++				power-domain-names = "mx",
++						     "mmcx";
++
++				#phy-cells = <1>;
++
++				status = "disabled";
++			};
++
++			csiphy4: phy@acec000 {
++				compatible = "qcom,x1e80100-csi2-phy";
++				reg = <0 0x0acec000 0 0x2000>;
++
++				clocks = <&camcc CAM_CC_CSIPHY4_CLK>,
++					 <&camcc CAM_CC_CSI4PHYTIMER_CLK>;
++				clock-names = "core",
++					      "timer";
++
++				operating-points-v2 = <&csiphy_mxa_opp_table>;
++
++				interrupts = <GIC_SPI 122 IRQ_TYPE_EDGE_RISING>;
++
++				power-domains = <&rpmhpd RPMHPD_MX>,
++						<&rpmhpd RPMHPD_MMCX>;
++				power-domain-names = "mx",
++						     "mmcx";
++
++				#phy-cells = <1>;
++
++				status = "disabled";
++			};
++
++			csiphy_mxc_opp_table: opp-table-mxc {
++				compatible = "operating-points-v2";
++
++				opp-300000000 {
++					opp-hz = /bits/ 64 <300000000>;
++					required-opps = <&rpmhpd_opp_low_svs_d1>,
++							<&rpmhpd_opp_low_svs_d1>;
++				};
++
++				opp-400000000 {
++					opp-hz = /bits/ 64 <400000000>;
++					required-opps = <&rpmhpd_opp_low_svs>,
++							<&rpmhpd_opp_low_svs>;
++				};
++
++				opp-480000000 {
++					opp-hz = /bits/ 64 <480000000>;
++					required-opps = <&rpmhpd_opp_low_svs>,
++							<&rpmhpd_opp_low_svs>;
++				};
++			};
++
++			csiphy_mxa_opp_table: opp-table-mxa {
++				compatible = "operating-points-v2";
++
++				opp-300000000 {
++					opp-hz = /bits/ 64 <300000000>;
++					required-opps = <&rpmhpd_opp_low_svs_d1>,
++							<&rpmhpd_opp_low_svs_d1>;
++				};
++
++				opp-400000000 {
++					opp-hz = /bits/ 64 <400000000>;
++					required-opps = <&rpmhpd_opp_low_svs>,
++							<&rpmhpd_opp_low_svs>;
++				};
++
++				opp-480000000 {
++					opp-hz = /bits/ 64 <480000000>;
++					required-opps = <&rpmhpd_opp_low_svs>,
++							<&rpmhpd_opp_low_svs>;
++				};
++			};
++		};
++
+ 		camcc: clock-controller@ade0000 {
+ 			compatible = "qcom,x1e80100-camcc";
+ 			reg = <0 0x0ade0000 0 0x20000>;
+
+From patchwork Thu Mar 26 10:27:41 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Patchwork-Id: 14497097
+Received: from mail-wr1-f43.google.com (mail-wr1-f43.google.com
+ [209.85.221.43])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES128-GCM-SHA256 (128/128 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 36A313C2767
+	for <linux-arm-msm@vger.kernel.org>; Thu, 26 Mar 2026 10:27:17 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=209.85.221.43
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1774520838; cv=none;
+ b=g1d4PngkAiyEaDBz00aLOZ09ZXzdkBVt3sSlg6MsDIJXVb5bl3IUbWu5D20TcO6iFwsDqXR9Noti3wCMw656srMPgfdxsJb7zFerXW/ZcrSBf2rSo6syRa3f/MQ6PjjDqYWrMMKN/bOS2IwwGHv28WCGMz8O2+xNpDDztHa/rB8=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1774520838; c=relaxed/simple;
+	bh=S6iJnHFPbJLaLr3h0qEMNZIwUOoiDKNDAFZUs4m9niM=;
+	h=From:Date:Subject:MIME-Version:Content-Type:Message-Id:References:
+	 In-Reply-To:To:Cc;
+ b=Qm1lOQWMluWPRtknhA8dzDwNdwY8SXvQ/iwlLPFOMBniU4z9bBkFmObbi8gpQAwYX2T6MgJhj2mAVNP25WuAowffX8th/vZTgX8ajc97DFmL86JYMM3DBQFtRYiwwQZAbSle95C9TS82RYdrgXO1hwIEo6LXbm5RY7uuZbEFMT8=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org;
+ spf=pass smtp.mailfrom=linaro.org;
+ dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b=NPiZBNEr; arc=none smtp.client-ip=209.85.221.43
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b="NPiZBNEr"
+Received: by mail-wr1-f43.google.com with SMTP id
+ ffacd0b85a97d-43b5bded412so526767f8f.0
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 26 Mar 2026 03:27:17 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1774520836; x=1775125636;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to;
+        bh=/Z6/U7PnUrwuHg9KKOxLA9kV52dFoYuRPPc7c14Ax4g=;
+        b=NPiZBNErtUcqqqfPlRUmL4aWtkbEx4uKkBCism7abZRqYfKujW/Gp6TyQEJ86bUBYU
+         iABYSh46VFaTDf9GG1eqBZTWZAmgJ5Ienf3fRIMpmadDVNFd9n8rpNBGyD1r/38BgJ0p
+         dUuHF4/tj5Gq6fe3V3FVI/xqRUKL44tNA09JuxEUSlbAnL9PDu4ENE/URzNh92RgMcUp
+         2gFqIwsTZ/nF9Vv7rysWIIgvR6mQCetR5vzrX9AGp5z1iavwREqOdXcFUNVssgY/D1Vd
+         BEvN5B52aZISQgN8T+xEHPEOPhxCua41jLtsIGrdLsxJmOxeSgsYkjFRfKk4FCG1o25p
+         kmsA==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20251104; t=1774520836; x=1775125636;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to;
+        bh=/Z6/U7PnUrwuHg9KKOxLA9kV52dFoYuRPPc7c14Ax4g=;
+        b=EFytw77SzkKAojTV33CSIceJ6OQ462LB9wE0Vem+U2+tiztB5wUyrI3iHfA/QnB3xy
+         48fB0O0iFlYd39qTh7ocQWB5qq7UBqYKrFuyXXUZaa2zxe2MZ4fzS/Q//HAzOXSVikqv
+         lDzgqpVvx4PiWqD+m0jiQIJRoy+trlOFWhkwM4UYtmRSCFaASiHegGK/AGkNE0JbjIZR
+         iIjODzjyFP7XCUzTvSAVmYNTowSZU6lHTduyUC9sySEqdjRiXjvubDHD7fNehjGLq92O
+         OQ/um0Il+2YK0hY922OkeXj4QQLqSh+qbevEQ8pXRnEscfZ23VQRjcJ7gP9KmFLwCWRh
+         MFaw==
+X-Gm-Message-State: AOJu0YxsDoWWqg/Z9/dz2Suchx4Nmg3q/plaHnE3WI8O9x/J9PMOku2u
+	1LHai/koXmovJWVM838+I9lOTFmBEDLd0IFQvIA4BC8EcjSPYDPMjcEF100K4Af8iJk=
+X-Gm-Gg: ATEYQzwtECME2N4c/I4wrNiWcA9bKk9lubVLvywc5ufdOk541sfB/7/DEBsRBXSjs/2
+	LaU/MhqquyMvaRiD4owteo9hm1VnuN9vMtEtk7TrDekbJ76L67WR+UcIxshjyRRzdHWwcixlrnv
+	R5tpuOeFoTNY7zheg7uhwPlTgKnmn279S9N9qbvyYxUNNqm0s0raDm7v8PRV79kIG4HwQVYlSjl
+	atjgq6CNR8PggXTmwo8g79VNBLRwfj/FWj59nVu/eXhJ5M9pYXIO0ztXeHWr6NZiX8lbMN9aP2g
+	up25qP6rt3mYns6RBWRL2+SIIZ4Cu35keOD0FJv9AnmzKOorvsqAv8J8xMg4FPf5mqY4zIYuZSu
+	WM5El/MxgIj8BpVxRWsra1uzZxqBc7i0LEu8Pg00qZRDabznJHuJH6ahrxtN8gjJUDgSkROMAju
+	mmE/wmgws6ywj4LIQosTGtuafOuo7bUH101w==
+X-Received: by 2002:a05:6000:2401:b0:439:b6ae:5d5f with SMTP id
+ ffacd0b85a97d-43b88a1a8f4mr10698867f8f.36.1774520835535;
+        Thu, 26 Mar 2026 03:27:15 -0700 (PDT)
+Received: from [192.168.0.35] ([109.76.111.26])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-43b919cf2d3sm6912278f8f.19.2026.03.26.03.27.14
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 26 Mar 2026 03:27:15 -0700 (PDT)
+From: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Date: Thu, 26 Mar 2026 10:27:41 +0000
+Subject: [PATCH v3 04/11] arm64: dts: qcom: x1e80100-crd: Add pm8010 CRD
+ pmic,id=m regulators
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+Message-Id: <20260326-x1e-camss-csi2-phy-dtsi-v3-4-1d5a9306116a@linaro.org>
+References: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+In-Reply-To: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Rob Herring <robh@kernel.org>,
+ Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-kernel@vger.kernel.org, Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=openpgp-sha256; l=1548;
+ i=bryan.odonoghue@linaro.org; h=from:subject:message-id;
+ bh=S6iJnHFPbJLaLr3h0qEMNZIwUOoiDKNDAFZUs4m9niM=;
+ b=owEBbQKS/ZANAwAKASJxO7Ohjcg6AcsmYgBpxQocL7WX0ILwE4o9t5edmRHZq5yHt+ZwPbf1F
+ JuyU0dS/leJAjMEAAEKAB0WIQTmk/sqq6Nt4Rerb7QicTuzoY3IOgUCacUKHAAKCRAicTuzoY3I
+ Oiz8D/9NoDUCWE93GsBxaOElM3I8EXo2xHmu9htpkI8jFobBMr9IrnKtOZz2whY7epWMFgGCmaX
+ PqvDgQnh8mT3NOA7gWNTvRegub3hZIDsxX/XA6DBEp68RzUgtdv5G8m1BvTJAYe7IwuYznICsCD
+ heSWjtv9jYZG76GkFcWaI3JCynTgS8CYPeuV538jcOYZF885SD8Vz1TFEiWaHG9S0indx32mNkX
+ A1rze+EhaMGrBswPhYkDDoN0gqjxinzj2xr3sPVdeKx7Rg/bOxaMdxFmB97ajQdT6iSQNnMVVJH
+ IuaD+H4j6ov5EsW520r/rcxXDmfGhu8SRY0Vjb00mlB9pHPTfKV58Di/FCYs51fS/NQO1gB8O8+
+ oOergWnIYSi9rnE5NRdEK9UNhJh2h2+kf+6E3l4cLrda+xYhInofLVN0exgOLA/vAb7YCQAE8P6
+ 7cGVqT4tRAhz52fgZ8beOOAOIeXyyDjOplIFD6MPF3y5Q5hTPGeCFtpPYztcfSoGc88WVOcol2B
+ gMRuZQWFqD9OvaK9p3sebmMLABJ0IBWXkWvQpqSmCTKAUJn6Y+1K6W2ktGoJeZSogfgjpx8fJoK
+ kIpDd/9PkDVNePmYnOQAYNBJsS4AspxiO55OaIAeQuTirTJfSzboDcaGadqmG4NVvtiZka6E3BK
+ GemnIapUeur0Hng==
+X-Developer-Key: i=bryan.odonoghue@linaro.org; a=openpgp;
+ fpr=E693FB2AABA36DE117AB6FB422713BB3A18DC83A
+
+Add pmic,id = m rpmh to regulator definitions. This regulator set provides
+vreg_l3m_1p8 the regulator for the ov08x40 RGB sensor on the CRD.
+
+Signed-off-by: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+---
+ arch/arm64/boot/dts/qcom/x1-crd.dtsi | 30 ++++++++++++++++++++++++++++++
+ 1 file changed, 30 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/x1-crd.dtsi b/arch/arm64/boot/dts/qcom/x1-crd.dtsi
+index ded96fb43489b..c89f5ad0aed56 100644
+--- a/arch/arm64/boot/dts/qcom/x1-crd.dtsi
++++ b/arch/arm64/boot/dts/qcom/x1-crd.dtsi
+@@ -865,6 +865,36 @@ vreg_l3j_0p8: ldo3 {
+ 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+ 		};
+ 	};
++
++	regulators-8 {
++		compatible = "qcom,pm8010-rpmh-regulators";
++		qcom,pmic-id = "m";
++
++		vdd-l1-l2-supply = <&vreg_s5j_1p2>;
++		vdd-l3-l4-supply = <&vreg_s4c_1p8>;
++		vdd-l7-supply = <&vreg_bob1>;
++
++		vreg_l3m_1p8: ldo3 {
++			regulator-name = "vreg_l3m_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1808000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l4m_1p8: ldo4 {
++			regulator-name = "vreg_l4m_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1808000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l7m_2p9: ldo7 {
++			regulator-name = "vreg_l7m_2p9";
++			regulator-min-microvolt = <2912000>;
++			regulator-max-microvolt = <2912000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
+ };
+ 
+ &gpu {
+
+From patchwork Thu Mar 26 10:27:42 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Patchwork-Id: 14497099
+Received: from mail-wr1-f42.google.com (mail-wr1-f42.google.com
+ [209.85.221.42])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES128-GCM-SHA256 (128/128 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 4951B3CCFA4
+	for <linux-arm-msm@vger.kernel.org>; Thu, 26 Mar 2026 10:27:18 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=209.85.221.42
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1774520840; cv=none;
+ b=BGW1T6sT0s1SG6hpQTfm1RoJsYiwytIbLA/WA2OD+xTc9FUJ8FnqFyWLr+DKSVXgcFTsKXxxX4l2AhfGy2hOmJiFyECsMmS28dvoE850VDGBlwcDKhTRoC30Klj1s6ymMUnDf5ZRXyWwZIe9Z3HrftLGfE1/+HlnjgabnlYORF4=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1774520840; c=relaxed/simple;
+	bh=zThgr41Rx9Gjz99hFv4NSI9Mkt9M2V7QYNCYF2DLaDQ=;
+	h=From:Date:Subject:MIME-Version:Content-Type:Message-Id:References:
+	 In-Reply-To:To:Cc;
+ b=BMoYKp8r9VyzJT+X+J3VxOASPB49vqQMHMaeM575k6LTnlK1awa1lBEHCkpFH1bdA8K/C+3O9OO79FT0JMAlLufafH/fvNU5g3vzUFV7GgQm3R29p//c6sMaaELxJ6Vk3koxzxI8ivHU5nhpIlFvCuAfyUNbpWf817TTDvgzDXo=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org;
+ spf=pass smtp.mailfrom=linaro.org;
+ dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b=ZHUL2prq; arc=none smtp.client-ip=209.85.221.42
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b="ZHUL2prq"
+Received: by mail-wr1-f42.google.com with SMTP id
+ ffacd0b85a97d-43b3d9d0695so528008f8f.0
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 26 Mar 2026 03:27:18 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1774520837; x=1775125637;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to;
+        bh=hI5861g9V+AK8xL5a9qGA+PKhyksWvAaYlqS2+1AuFQ=;
+        b=ZHUL2prq29DIJvykjoy3/F79A+wBWUwEz2aPF7XjStOvdjbsF8c0ymWy5/UAaCZZpR
+         6HIuS30PLLYC3bKwn0+/7N1e4EHwWn5MWZFtsagWIs9NQv7O/oFeHiPAXxVrgwYwNKkk
+         yqt1BDtXot7gAqK3IssxQaU4ZjnRI6Ru6JuditcUGNrKfA6sWMBTWnKMb/aqli96QWJL
+         VyY1f7q/YYDTKaF2YbGix2Up+X5K7PuDZpUFwX57ean3ptuP2DdFgaNPFOaWEIimvwkO
+         Mbv7DbA0/Gk8WdgSAcL/Il2BRP/N35yl3PUv1K3aXnacHDs2KYyDj+wtzaJp5rMxiZhx
+         jPPA==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20251104; t=1774520837; x=1775125637;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to;
+        bh=hI5861g9V+AK8xL5a9qGA+PKhyksWvAaYlqS2+1AuFQ=;
+        b=bV6SSGZScSCNfBZ9NbUrA6vEihk0iw6D36pjzp03aGcHvw5CWgK5qSkDDZq3CuloWB
+         SpErGiqIEfCNM8sxwuaGR8plJlD94hOuFEVhho7wLD7Z1Kf3oiwWnSp7xClyTKOv7e+o
+         da3Ax0CbooyWqi+IP0odKzw6eJiu+v8V+b2dQH8KnIzHiya6YYR4VBjGDmfm7B2ZpJKo
+         vCzLEKxLLrLnyejqE5DmYZGRbDSMuWBFinU7en/eD7eg6vEGv3KMd/wjZhW0eJ5aHdZi
+         MqZbku5useWxMUxpPkZULw5x6VafZSirUXBNocGhqg2SbUY3S+FcuO47qnI0ga5yNsSt
+         KBRg==
+X-Gm-Message-State: AOJu0YxRiUV/ZE3GNcgzGBk8bV0oc2wKDGMQsmL5C1dn7ZrxYh0PQ6jo
+	2mQCzHFFxrXsArHxK91ZhgWJ6UAkR1fgqYDSBmN39f0EXHV1DxGQ+sieGv35KzPM2uw=
+X-Gm-Gg: ATEYQzzxSheegiI+zU6s4L9K2uTJb2ePgsqy/nO0G4bYKTwaLjkW9kWKb20mAP7XHrW
+	HGAE+b67aUB1bYWFfIB4bvxhXBgYvlJtqv8xsonG6DztfKKW7lgjYXm9p5OIf8rGjglhWg3lbx4
+	HyjQKRqAmzYNBENt3lJwfhZHdL0MWAV/tB1+igLmeWo1v+DOXCoRkEPad/XjKSELp04sGTqH+E7
+	iqXiBOuWG8G6cK5WGGdlnq9/oJ81zbOzp4z/MrELrKyrDpkKz8M0Z6tEOMHTrrP6jEmLyW099Ly
+	zMCmN9PvXflbb03lQv+yY8aeUowh3wbGDFq0Grvxk1QV1pVq3wp1BYLfIr/1QyQW0eVEV5WH0iI
+	/adaMbO+5HM9do9lfRmZ3PKMBRDEHWvhDCShOG9XN9lnBv8bSaUnZjogDu0tTpXjfCy1VL1b3wM
+	FCJ3h5MvfxHK0/wbNhW25OVsBzjiXLzcQO9s/OszkDzEX2
+X-Received: by 2002:adf:e18c:0:b0:43b:5557:ed9d with SMTP id
+ ffacd0b85a97d-43b97a69d13mr1598379f8f.25.1774520836588;
+        Thu, 26 Mar 2026 03:27:16 -0700 (PDT)
+Received: from [192.168.0.35] ([109.76.111.26])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-43b919cf2d3sm6912278f8f.19.2026.03.26.03.27.15
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 26 Mar 2026 03:27:16 -0700 (PDT)
+From: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Date: Thu, 26 Mar 2026 10:27:42 +0000
+Subject: [PATCH v3 05/11] arm64: dts: qcom: x1e80100-crd: Add ov08x40 RGB
+ sensor on CSIPHY4
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+Message-Id: <20260326-x1e-camss-csi2-phy-dtsi-v3-5-1d5a9306116a@linaro.org>
+References: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+In-Reply-To: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Rob Herring <robh@kernel.org>,
+ Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-kernel@vger.kernel.org, Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=openpgp-sha256; l=2534;
+ i=bryan.odonoghue@linaro.org; h=from:subject:message-id;
+ bh=zThgr41Rx9Gjz99hFv4NSI9Mkt9M2V7QYNCYF2DLaDQ=;
+ b=owEBbQKS/ZANAwAKASJxO7Ohjcg6AcsmYgBpxQocLj7dbDuts0vH/oNqsZVRMrwq9jkjxNulg
+ jcnKUqu0U2JAjMEAAEKAB0WIQTmk/sqq6Nt4Rerb7QicTuzoY3IOgUCacUKHAAKCRAicTuzoY3I
+ Ots5D/9Z9mR9rouuaTHdsLZOUyLaTsMyzi4kMYhTsB2tDbjULcMedy+ykmc4f5B9oyW7k5cD9Go
+ xM8xEmTcn+8/HYACXlD+mN4iIlqEH1m51Nv0lNfRSowdwzmiCLqXEm4hGvjwvccHyXurp/rdmQT
+ Upd4qFBvzx5s9V9O4P7MRr8hiIpCj9YSyfdYKBsXVcRkaDlfqYbrnGzzYJZxQbj47EM3kJeLmqo
+ V4o6EbBaDweMxP0UQa5sdLo9TOmjXKo+Dfs64imHHRVBNLXuOIxOI5D3ZW6VgDtle6f//HShhtq
+ VASwaZuYb7eyo3b4MsQOskyjVppi+FNsGaG0Hz9zYo4PhJJOS/c6FwX7T0/99UoVKRPlqx8PcCs
+ x64Urd0VqQ7rBFzD7+z/EiMAubal483XB5ffWy1GfpecxsHDXBA4AalHOH1bQKzo74tfmgULNxz
+ TbUj3RIOHCzVujSRLAMgZHaMeoidhaWRCxTy6iJTVneqHKE5BxrRKZ18/Ggw4eNv7WRMyBKncKi
+ 8oIe8fLfBj5eJw1EyRw+UI6Ajhzro1Lefa0wAzWEgXQtL+xbNcQpg+GITwpzUshEmWUZ8dHpFRR
+ S1azqElsTZLCfFPB3esFpVbSB3zCHUgxffrnkf4wi8bgyO5cUKCaMEKgwG6vKSCHBOFkG1ITnh3
+ QVnEvfMHbvbBzLg==
+X-Developer-Key: i=bryan.odonoghue@linaro.org; a=openpgp;
+ fpr=E693FB2AABA36DE117AB6FB422713BB3A18DC83A
+
+Define ov08x40 on cci1_i2c1. The RGB sensor appears on the AON CCI pins
+connected to CSIPHY4 in four lane mode.
+
+Signed-off-by: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+---
+ arch/arm64/boot/dts/qcom/x1-crd.dtsi | 76 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 76 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/x1-crd.dtsi b/arch/arm64/boot/dts/qcom/x1-crd.dtsi
+index c89f5ad0aed56..567be2796d6a1 100644
+--- a/arch/arm64/boot/dts/qcom/x1-crd.dtsi
++++ b/arch/arm64/boot/dts/qcom/x1-crd.dtsi
+@@ -6,6 +6,7 @@
+ #include <dt-bindings/gpio/gpio.h>
+ #include <dt-bindings/input/gpio-keys.h>
+ #include <dt-bindings/input/input.h>
++#include <dt-bindings/phy/phy.h>
+ #include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
+ #include <dt-bindings/regulator/qcom,rpmh-regulator.h>
+ 
+@@ -901,6 +902,65 @@ &gpu {
+ 	status = "okay";
+ };
+ 
++&camss {
++	status = "okay";
++
++	ports {
++		/*
++		 * port0 => csiphy0
++		 * port1 => csiphy1
++		 * port2 => csiphy2
++		 * port3 => csiphy4
++		 */
++		port@3 {
++			camss_csiphy4_inep0: endpoint@0 {
++				clock-lanes = <7>;
++				data-lanes = <0 1 2 3>;
++				remote-endpoint = <&ov08x40_ep>;
++			};
++		};
++	};
++};
++
++&cci1 {
++	status = "okay";
++};
++
++&cci1_i2c1 {
++	camera@36 {
++		compatible = "ovti,ov08x40";
++		reg = <0x36>;
++
++		reset-gpios = <&tlmm 237 GPIO_ACTIVE_LOW>;
++		pinctrl-0 = <&cam_rgb_default>;
++		pinctrl-names = "default";
++
++		clocks = <&camcc CAM_CC_MCLK4_CLK>;
++		assigned-clocks = <&camcc CAM_CC_MCLK4_CLK>;
++		assigned-clock-rates = <19200000>;
++
++		orientation = <0>; /* front facing */
++
++		avdd-supply = <&vreg_l7b_2p8>;
++		dovdd-supply = <&vreg_l3m_1p8>;
++
++		port {
++			ov08x40_ep: endpoint {
++				data-lanes = <1 2 3 4>;
++				link-frequencies = /bits/ 64 <400000000>;
++				remote-endpoint = <&camss_csiphy4_inep0>;
++			};
++		};
++	};
++};
++
++&csiphy4 {
++	vdda-0p9-supply = <&vreg_l2c_0p8>;
++	vdda-1p2-supply = <&vreg_l1c_1p2>;
++
++	status = "okay";
++};
++
+ &i2c0 {
+ 	clock-frequency = <400000>;
+ 
+@@ -1515,6 +1575,22 @@ &tlmm {
+ 			       <44 4>, /* SPI (TPM) */
+ 			       <238 1>; /* UFS Reset */
+ 
++	cam_rgb_default: cam-rgb-default-state {
++		mclk-pins {
++			pins = "gpio100";
++			function = "cam_aon";
++			drive-strength = <16>;
++			bias-disable;
++		};
++
++		reset-n-pins {
++			pins = "gpio237";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-disable;
++		};
++	};
++
+ 	edp_reg_en: edp-reg-en-state {
+ 		pins = "gpio70";
+ 		function = "gpio";
+
+From patchwork Thu Mar 26 10:27:43 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Patchwork-Id: 14497101
+Received: from mail-wr1-f42.google.com (mail-wr1-f42.google.com
+ [209.85.221.42])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES128-GCM-SHA256 (128/128 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 4307D3C7DEE
+	for <linux-arm-msm@vger.kernel.org>; Thu, 26 Mar 2026 10:27:19 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=209.85.221.42
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1774520843; cv=none;
+ b=VsRQKoSdMCXRCGcIDq0J4xUmoGjtzJDPdcTu5RPAWoMhwJ4qR4hvxvCKRcJe/W+0C+6KlDzTNEEjJCxVA0Jv3usYQLchWtWi8bKVpMPnkC2Ga7wXtlxLAOZAPfV+0057qlaWO+vSZpVh68hdxA6WMhryPVyIzh4V/m+Pu0/RWq8=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1774520843; c=relaxed/simple;
+	bh=BLleNWxonxV9tOc0LMwQUQMx91HyaoyTOdZPoCkkiUo=;
+	h=From:Date:Subject:MIME-Version:Content-Type:Message-Id:References:
+	 In-Reply-To:To:Cc;
+ b=Ls2zqGPfIIeO8vHfnsBULPCN4ZbbMHW02iQziWBiRJGyfKhv/qvQYW0nyo3VKIoHJucyX+NFGb7SeoyQoaSZEx+JzhgUoUaHRq8p4rr7fn9obpcX5AVs8fyYJlQnCmJzVf0gA7xKhIMrjy7Vv4EuXCOuE4YgRpK+U4McM/DzPvo=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org;
+ spf=pass smtp.mailfrom=linaro.org;
+ dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b=DjrO1R/F; arc=none smtp.client-ip=209.85.221.42
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b="DjrO1R/F"
+Received: by mail-wr1-f42.google.com with SMTP id
+ ffacd0b85a97d-439b94a19fdso724206f8f.0
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 26 Mar 2026 03:27:19 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1774520838; x=1775125638;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to;
+        bh=qhZXtN5FXNWuWH7Q+3Ir4ViwJXN59VSLO5iJaxwXVMc=;
+        b=DjrO1R/FZKrbyNTpH9tUOr8PiCWJ4UoIEVzX77xR7cDK0Rqe6Tr08xaKkjycQv4ikW
+         NmHLNZBW7ykSlrHIch4yNiAMAEJRef+zjDctvE4f6EfntTE1tjtxFMLnoYzqO2bQ2+9X
+         8eycGPAFR7vmrx7fN/bYbQNEvalhlJDqK6q+hBS9FWkfM/H9e6hiHvknkTj8C63P0TvX
+         CoOoD+rqRiGqK5+NEQaa9NsslMUdKCRIGi+WJYuvSAoM9GE83zD0XKpo/WnytdIsn5xX
+         PuMxBunh5350JHO/nmskhQyCjnY4YDskXpjaF9FYQROc5KvzOeTxg8g3kutKfCGaiRCO
+         4BMg==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20251104; t=1774520838; x=1775125638;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to;
+        bh=qhZXtN5FXNWuWH7Q+3Ir4ViwJXN59VSLO5iJaxwXVMc=;
+        b=ZgEh8mNy+vBLXyJ70JFmokga8n0m0Cgq27oNzq/FAU7uKvgjVZAYzzzZLJPt0zfhJi
+         aRkER8hM+VJgt0EpFC4zuRhGYVwNr2tfqTzDGdlYRSbHcNwWnxzuYJ8WkjLU0dA9wL8D
+         NaZ7eMjHIAaCIM+A0Q8JR6wtjl9zOPd885lkZq7Jcw0o/tcmtAJ0sSNrXgeh0+Sm9P10
+         0cjaD5/SMPNebIhw0r4pbody7kcfkJ5pGCqu0V7cLbW5YfgHsI+xr4wwjs/R3RluKb1p
+         PrmvE8cdCc3hQ1H+j3WhUbbRW4uBVjyeYEzQ01w/0zKiL62+fL0C8JEH1bXaV9/AUiLY
+         GJkA==
+X-Gm-Message-State: AOJu0YxOhJPat2BJkdiy37dZJiFlO2zYt/YpshhIiXSXq/eWSl8Qsq7b
+	8QAmhx1EoFcxtVwG204xi05pSJBx5EmxluJ+EeHknKsIRtFpXLALaUvX3k4uCLnjVeA=
+X-Gm-Gg: ATEYQzz16fMQJUMpB9ww+e7zmL3Ic/ZfyS2dPNTrynSiXuqVKoMaLQWOqkS2OwSXagW
+	AubuzjI8/r2IDXWKj8rnR3Hp91Z7RV4yqm9u6cQZ9we2PxCuBA4lfTjyUVIOX1xe6/OKK2a+IKI
+	AxzMXJLjavhPzYSwcgVhlZUlVAlI622DfoNlmf8QntGCzRWZdjhw/Ggbfly5Anwh7DhceDOY1F7
+	F2uxvWlT0aZ4F3tdln/FG76gJDDJviju+yZ0MWG+Aysz0k69UCL1mP+53IQugC39zjomcmgSXo4
+	Opd0xjL8ws0rx2czgesTMu2ziVKApAmhTRUo876WimP8FuH24D4BjBbq3axBeHdUwD7edtkUZJP
+	tOFwoN7htPR1qyYQT85KMizxZIIMjhRvLfrAI8XQNRrgA0OBjU9yHf3W2RmwvxFDUYifJGVZ3ad
+	g4NNb5oNsuaP7IjsmAzHh3Vqv7CcFL91fdgQ==
+X-Received: by 2002:a05:6000:4212:b0:439:c1f4:302a with SMTP id
+ ffacd0b85a97d-43b8899543emr10349624f8f.11.1774520837589;
+        Thu, 26 Mar 2026 03:27:17 -0700 (PDT)
+Received: from [192.168.0.35] ([109.76.111.26])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-43b919cf2d3sm6912278f8f.19.2026.03.26.03.27.16
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 26 Mar 2026 03:27:17 -0700 (PDT)
+From: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Date: Thu, 26 Mar 2026 10:27:43 +0000
+Subject: [PATCH v3 06/11] arm64: dts: qcom: x1e80100-t14s: Add pm8010
+ camera PMIC with voltage levels for IR and RGB camera
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+Message-Id: <20260326-x1e-camss-csi2-phy-dtsi-v3-6-1d5a9306116a@linaro.org>
+References: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+In-Reply-To: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Rob Herring <robh@kernel.org>,
+ Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-kernel@vger.kernel.org, Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=openpgp-sha256; l=2810;
+ i=bryan.odonoghue@linaro.org; h=from:subject:message-id;
+ bh=BLleNWxonxV9tOc0LMwQUQMx91HyaoyTOdZPoCkkiUo=;
+ b=owEBbQKS/ZANAwAKASJxO7Ohjcg6AcsmYgBpxQockTcY5AFlpZIr3CssEoDhJCV80C6IkkVqY
+ T9YGmvD1xOJAjMEAAEKAB0WIQTmk/sqq6Nt4Rerb7QicTuzoY3IOgUCacUKHAAKCRAicTuzoY3I
+ OlwXD/9/yvkiee70v2xxqnsU1bIR6fP7i9LUTuldmVE2GNwwNhSxro6MiXKgrnL10x6m3i/cctb
+ f/f28AB9YjWO9vXM32+Obd16nD0Yle0kXARbwcch+Fj/683fG6M52chInLXszl/77nussSIDPcg
+ 8Ys02+mOBMM7e6cH2jsK5PcSESiPkr6rejlGJRR2fylvh1Qwpw89UVXNxLtbDcuSxnaZINsEb8O
+ W30EcdsJlclA+PSkw+Y8ICzlyq95KKAnZ6FA3cbluhf26OQpu0UqdHB9A6RJUFRACoiipunok06
+ ORalaz5nMaKGQqZL47GQAKf7pNK5lIt1ZZPNmKkhfjbKZZw+PjIkthDEznVVvoidXpTmQIOdqvc
+ 1/A7WM0Vs92yc/1NQMiOvt2psSZLLpuGzWuZRCZjyR/6wXRNUVT9naviS2KE61uyLHUdsrZ4CPX
+ yHZ3TZKp9/miGkRXKLkwtyEtPnYY9VZyvkTaZNCAbOiO1GD9nPcw07ZiPqgE03AObB/03iT3eRI
+ VrkeApSNoM6i7AM9Xx2wvs0af2QBass5GW5UKDMohnFRKXrKiePwp/z7sRKR5+dT70h8oOKe58P
+ AjrYTwYrx7b+c0UxyBxYZz1CEWLJ6cDOotnXQ1BKLYLp1xslPkkeiaGKsoip7FyeI3+d2mhb2pC
+ HSLDT19WgmPkbyw==
+X-Developer-Key: i=bryan.odonoghue@linaro.org; a=openpgp;
+ fpr=E693FB2AABA36DE117AB6FB422713BB3A18DC83A
+
+Add the PM8010 PMIC providing the following voltage rails:
+
+vreg_l1m_r @ 1v2 IR sensor
+vreg_l2m_r @ 1v2 RGB sensor
+vreg_l3m_r @ 1v8 IR sensor
+vreg_l4m_r @ 1v8 RGB sensor
+vreg_l5m_r @ 2v8 IR sensor
+vreg_l7m_r @ 2v8 RGB sensor
+
+Signed-off-by: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Reviewed-by: Christopher Obbard <christopher.obbard@linaro.org>
+Tested-by: Christopher Obbard <christopher.obbard@linaro.org>
+---
+ .../dts/qcom/x1e78100-lenovo-thinkpad-t14s.dtsi    | 59 ++++++++++++++++++++++
+ 1 file changed, 59 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/x1e78100-lenovo-thinkpad-t14s.dtsi b/arch/arm64/boot/dts/qcom/x1e78100-lenovo-thinkpad-t14s.dtsi
+index 4d7fd51f370b7..ee49785c9d005 100644
+--- a/arch/arm64/boot/dts/qcom/x1e78100-lenovo-thinkpad-t14s.dtsi
++++ b/arch/arm64/boot/dts/qcom/x1e78100-lenovo-thinkpad-t14s.dtsi
+@@ -562,6 +562,13 @@ vreg_l6b_1p8: ldo6 {
+ 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+ 		};
+ 
++		vreg_l7b_2p8: ldo7 {
++			regulator-name = "vreg_l7b_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <2800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
+ 		vreg_l8b_3p0: ldo8 {
+ 			regulator-name = "vreg_l8b_3p0";
+ 			regulator-min-microvolt = <3072000>;
+@@ -805,6 +812,58 @@ vreg_l3j_0p8: ldo3 {
+ 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+ 		};
+ 	};
++
++	regulators-8 {
++		compatible = "qcom,pm8010-rpmh-regulators";
++		qcom,pmic-id = "m";
++
++		vdd-l1-l2-supply = <&vreg_s5j_1p2>;
++		vdd-l3-l4-supply = <&vreg_s4c_1p8>;
++		vdd-l7-supply = <&vreg_bob1>;
++
++		vreg_l1m_1p2: ldo1 {
++			regulator-name = "vreg_l1m_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1260000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2m_1p2: ldo2 {
++			regulator-name = "vreg_l2m_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1260000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3m_1p8: ldo3 {
++			regulator-name = "vreg_l3m_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1900000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l4m_1p8: ldo4 {
++			regulator-name = "vreg_l4m_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1900000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l5m_2p8: ldo5 {
++			regulator-name = "vreg_l5m_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <3072000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l7m_2p8: ldo7 {
++			regulator-name = "vreg_l7m_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <3072000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
+ };
+ 
+ &gpu {
+
+From patchwork Thu Mar 26 10:27:44 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Patchwork-Id: 14497100
+Received: from mail-wr1-f54.google.com (mail-wr1-f54.google.com
+ [209.85.221.54])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES128-GCM-SHA256 (128/128 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 7A4273DA7C9
+	for <linux-arm-msm@vger.kernel.org>; Thu, 26 Mar 2026 10:27:20 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=209.85.221.54
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1774520842; cv=none;
+ b=LaZ3FB6iyNV7HsFiZzLblNKQVwf99S+mFEVPVKSfgFfdB9I4QxElwVV6ewQXH2ur9Bg8AfFS1VFNk09zjYmogIyALjdFOThcnfcbfrblfWT973R0qTCkYxDzV59qZPN1XMQa7lgf7pCQJSf6Um6JaOIpoq2H54I/j+jTLW6Vd0c=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1774520842; c=relaxed/simple;
+	bh=1cdZ5ckho7K/P2hgujNxjQln6hrw8pKd1IgFOQYkyio=;
+	h=From:Date:Subject:MIME-Version:Content-Type:Message-Id:References:
+	 In-Reply-To:To:Cc;
+ b=kfyu7z7nlBbp/gRiaXBsPtIcppmUabc352jrRCWfiYMyFw7sNbAz8puxEktEP066t9us5KBcVhq/FK4M4L372sqng9nenhuSvficxSUp0lFEIvle6mCXxuPZnUrfYvBydR5qhaSs6iiWMQnX7r35Qqs1MEQ8Wk7BGhPL1b5LYb0=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org;
+ spf=pass smtp.mailfrom=linaro.org;
+ dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b=fO479Dln; arc=none smtp.client-ip=209.85.221.54
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b="fO479Dln"
+Received: by mail-wr1-f54.google.com with SMTP id
+ ffacd0b85a97d-43b4915161fso712753f8f.2
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 26 Mar 2026 03:27:20 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1774520839; x=1775125639;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to;
+        bh=lOHEOXpE/JbN5rqywKSUMyGsAxjLPdyOxtsFRAvj1uM=;
+        b=fO479Dln+/vcerrNITN1yQZSIzKK75fjboQvMnVt6CfqnhUN3kb7XD8rwvW0cfalkS
+         IwQrfUCaIiE+VnoKyuPW6rENO1OrIffPg8RuTC2ru8LRPVdt2o6klRVKVrGnOiiVTqlK
+         /v9f7Ulnjms4OZWK+727YTUdiPliS6SfonPhOIuKTyYzloIx/K7N1b6RgYxOawmW/w5n
+         SEbv4ToxRt35CACPE/M9ZXUIH1DTqd0YrqHDO4g9XMH5qgj0RGYDAUEWEVk7T4PCCd0J
+         Q5iMu4TsSh6DwlivCb/v2m+JIJynOUbqy2nPWCIpXFVIFBabY0IoXK1ur5gmulTrWw+7
+         kruQ==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20251104; t=1774520839; x=1775125639;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to;
+        bh=lOHEOXpE/JbN5rqywKSUMyGsAxjLPdyOxtsFRAvj1uM=;
+        b=ClujtfZ10eo3C4aBxaVS24dqKG/BghahGhRuLbMN4m6uuljdW5xCasRnsdsvE5Cy2X
+         naIbAo7cassxNrmA5tYjnI2O9cuw+B1dvjxD6F9KA9JD/Nae3Z4b9CY/CDRkb+FKT/2g
+         9qNItDhPqTiFiaHKGjg5m9G6v3xGbAsE3EJb6ihJ1Lv6xxofYOMnWaM998QpIhN74q5M
+         P4JifuvkYutNvSyd0e7RXwZAi/zgAeJDfyfpjI/xwKtXXTZ5LJbDmu7Wy3K+ormhqrM4
+         ywBEgs/7EfNdLKvxQH/NBeYOQ4nGkI0rz+jmtZK7vdolilPgZUe0pHHcNXvVqaizpSVm
+         xTKQ==
+X-Gm-Message-State: AOJu0Yyp9lcLp2UzQrvigW7a796WuWNPgBnIACzK+7ON4/d7/LFbgRIm
+	5jQxE/4gdcR4PP6fFSN41iqUpNRK2XcvFcmvMKZaBijx0O9WWJU36CiqlVyqRb+F91s=
+X-Gm-Gg: ATEYQzxw0NtxgqwZ67btbwBf/kC7b2UrE9h9PpFGeEwIuzEduYTH5YgKMmzDqkMbEwi
+	2bsr7mlHvQt2eGaxVVbLc7Kcjqi1mgd/VdxAZ9B/QbAmRvbCrjZFPky34TtqB3EHkLqTRsyFbgT
+	DvEeYrd82xbmGTvj8XzBmO7x3M34LOXFSAD7cOXa2g3rP1stXBXzzZAE1EMcPUh/qDKeJktMWyD
+	nSDaQAQmromILF0BAJAZEPCUECZLy/mCnkcXmw4eYb8JX7FEYCizo9YnKGb1T9g3J81FogtkSH/
+	+cdxJOt5MAMtfsy07Sj13FJy8LoZvgHkjq/CzeKK2jeCeJeXc/NqYXQ9UYKahnGmagfWHkUixDz
+	5Xe+KNPRiSWboIlmlP33gjePMTHdVN9htVokndd1aaqk1r2OaF8IWHpWLl9aNin8fFImuZSRrFk
+	afdkcgxE6McRwqD344ijR8ccT2yo9H76jzHA==
+X-Received: by 2002:a05:6000:220b:b0:43b:6a55:e26a with SMTP id
+ ffacd0b85a97d-43b88a367c8mr10721798f8f.51.1774520838767;
+        Thu, 26 Mar 2026 03:27:18 -0700 (PDT)
+Received: from [192.168.0.35] ([109.76.111.26])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-43b919cf2d3sm6912278f8f.19.2026.03.26.03.27.17
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 26 Mar 2026 03:27:18 -0700 (PDT)
+From: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Date: Thu, 26 Mar 2026 10:27:44 +0000
+Subject: [PATCH v3 07/11] arm64: dts: qcom: x1e80100-t14s: Add on ov02c10
+ RGB sensor on CSIPHY4
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+Message-Id: <20260326-x1e-camss-csi2-phy-dtsi-v3-7-1d5a9306116a@linaro.org>
+References: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+In-Reply-To: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Rob Herring <robh@kernel.org>,
+ Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-kernel@vger.kernel.org, Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=openpgp-sha256; l=2595;
+ i=bryan.odonoghue@linaro.org; h=from:subject:message-id;
+ bh=1cdZ5ckho7K/P2hgujNxjQln6hrw8pKd1IgFOQYkyio=;
+ b=owEBbQKS/ZANAwAKASJxO7Ohjcg6AcsmYgBpxQocnga/cd23U4ct1Fknu7cyX1L1BOo7Nntdc
+ CfuC9XOQPSJAjMEAAEKAB0WIQTmk/sqq6Nt4Rerb7QicTuzoY3IOgUCacUKHAAKCRAicTuzoY3I
+ Ou45D/9uZAax/XEye7Ix/vX6jOnDCMFJAwiScCFV+81gBQZXZFYQ/JnpiuL7PkQJBJsRhwrCEqq
+ TqWsS8IQktcD6d9x+491mPmrFW4JoVyw98h8rAWU+yGc81hjixYofLKaOOpKuiDjL3r6O8BS3mN
+ CLjqIi/ijdFTNymNiAG4pCC6ed9dqH3CuEKU/XkmvPnQvZ9HYvQqOQ+Ggaheb2NEb3xMXZ31MWu
+ Tvfrgg8jQFxr5akAeOqqrHYuKpoAWXFKOMDmIo+/XxD28a6sujZjDvqbnC3XKANi/N/tJFuj1L2
+ Fd7YSwCZh4JKHjo2l3WYGbGifu0tYEco41hRYsnxPFsAXF3wnK8qweSPIfihn04NLBquRT/RJpg
+ bdxthHLqeSiWryrWGKvm8O1igzc3Q8JyJ/xOZz7vATJ4LkKW1ioUofenGaK08je2YsHwZd7io+h
+ TVnSdabREZoSt1hemQnZGN8xu4HR8eQWwArDbMs9tSX1BiCe1pc1esyOvVJogguwDD+s8KjiPpL
+ C/BX3qlDwkgAdtUssO97pSG92G2Y+lD8xyRfvF1hRE4e+jnwBSQLFKMl4+srK1qsPRDUVzC+6PL
+ CVKW26cwCxlI8r2u0Uz2Dn+MEjzQW6weFedbH0oINxQXFkNffrla/y3B1+5JVrbg+XvLFbSDf4T
+ TTvtnOSceryXtVQ==
+X-Developer-Key: i=bryan.odonoghue@linaro.org; a=openpgp;
+ fpr=E693FB2AABA36DE117AB6FB422713BB3A18DC83A
+
+Switch on the ov02c10 RGB sensor on CSIPHY4.
+
+Signed-off-by: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Reviewed-by: Christopher Obbard <christopher.obbard@linaro.org>
+Tested-by: Christopher Obbard <christopher.obbard@linaro.org>
+---
+ .../dts/qcom/x1e78100-lenovo-thinkpad-t14s.dtsi    | 77 ++++++++++++++++++++++
+ 1 file changed, 77 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/x1e78100-lenovo-thinkpad-t14s.dtsi b/arch/arm64/boot/dts/qcom/x1e78100-lenovo-thinkpad-t14s.dtsi
+index ee49785c9d005..799c29483e893 100644
+--- a/arch/arm64/boot/dts/qcom/x1e78100-lenovo-thinkpad-t14s.dtsi
++++ b/arch/arm64/boot/dts/qcom/x1e78100-lenovo-thinkpad-t14s.dtsi
+@@ -9,6 +9,7 @@
+ #include <dt-bindings/gpio/gpio.h>
+ #include <dt-bindings/input/gpio-keys.h>
+ #include <dt-bindings/input/input.h>
++#include <dt-bindings/phy/phy.h>
+ #include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
+ #include <dt-bindings/regulator/qcom,rpmh-regulator.h>
+ 
+@@ -866,6 +867,66 @@ vreg_l7m_2p8: ldo7 {
+ 
+ };
+ 
++&camss {
++	status = "okay";
++
++	ports {
++		/*
++		 * port0 => csiphy0
++		 * port1 => csiphy1
++		 * port2 => csiphy2
++		 * port3 => csiphy4
++		 */
++		port@3 {
++			camss_csiphy4_inep0: endpoint@0 {
++				clock-lanes = <7>;
++				data-lanes = <0 1>;
++				remote-endpoint = <&ov02c10_ep>;
++			};
++		};
++	};
++};
++
++&cci1 {
++	status = "okay";
++};
++
++&cci1_i2c1 {
++	camera@36 {
++		compatible = "ovti,ov02c10";
++		reg = <0x36>;
++
++		reset-gpios = <&tlmm 237 GPIO_ACTIVE_LOW>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam_rgb_default>;
++
++		clocks = <&camcc CAM_CC_MCLK4_CLK>;
++		assigned-clocks = <&camcc CAM_CC_MCLK4_CLK>;
++		assigned-clock-rates = <19200000>;
++
++		orientation = <0>; /* front facing */
++
++		avdd-supply = <&vreg_l7m_2p8>;
++		dvdd-supply = <&vreg_l2m_1p2>;
++		dovdd-supply = <&vreg_l4m_1p8>;
++
++		port {
++			ov02c10_ep: endpoint {
++				data-lanes = <1 2>;
++				link-frequencies = /bits/ 64 <400000000>;
++				remote-endpoint = <&camss_csiphy4_inep0>;
++			};
++		};
++	};
++};
++
++&csiphy4 {
++	vdda-0p9-supply = <&vreg_l2c_0p8>;
++	vdda-1p2-supply = <&vreg_l1c_1p2>;
++
++	status = "okay";
++};
++
+ &gpu {
+ 	status = "okay";
+ };
+@@ -1447,6 +1508,22 @@ &tlmm {
+ 			       <72 2>, /* Secure EC I2C connection (?) */
+ 			       <238 1>; /* UFS Reset */
+ 
++	cam_rgb_default: cam-rgb-default-state {
++		mclk-pins {
++			pins = "gpio100";
++			function = "cam_aon";
++			drive-strength = <16>;
++			bias-disable;
++		};
++
++		reset-n-pins {
++			pins = "gpio237";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-disable;
++		};
++	};
++
+ 	ec_int_n_default: ec-int-n-state {
+ 		pins = "gpio66";
+ 		function = "gpio";
+
+From patchwork Thu Mar 26 10:27:45 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Patchwork-Id: 14497102
+Received: from mail-wr1-f50.google.com (mail-wr1-f50.google.com
+ [209.85.221.50])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES128-GCM-SHA256 (128/128 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id BC54A3C2767
+	for <linux-arm-msm@vger.kernel.org>; Thu, 26 Mar 2026 10:27:21 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=209.85.221.50
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1774520844; cv=none;
+ b=ZK9bnzQWnnqBpY0bE83WJxG7nEHXYn+D4vrBMG7NRun23wRMQMPIOo6M+gv0BD+dGOWa/jMJAOet2ws6JtDGw12N0MJYicWR2t8kZqmMJDrE/r6WySPyI8ZfGPdn35+mYu+rVcJWjDXfZEh4cnX2QI1A+hdpkKHboPSCHTsuoXI=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1774520844; c=relaxed/simple;
+	bh=OBKmCOYcz8QE5U8irX1KuYqE9atpmhfMPSWfgjZ3RMc=;
+	h=From:Date:Subject:MIME-Version:Content-Type:Message-Id:References:
+	 In-Reply-To:To:Cc;
+ b=GwILK4C4ZvG1N9WSJxEWeUu7XagRnVqM/g0TIsWSIJpvyqUQDSrfH0VqTA5zC5SQ0OxwV2Rq6DmWXv20IO6bkO57jWkeVrDvvzfr2bpgOlE8ii2DFnsvH3lkZOElkuK6YWkWLsxd1AMJCPgNgcVk2A3snAn8zpYJC/ZT/eOCAEo=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org;
+ spf=pass smtp.mailfrom=linaro.org;
+ dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b=ck2MbR+o; arc=none smtp.client-ip=209.85.221.50
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b="ck2MbR+o"
+Received: by mail-wr1-f50.google.com with SMTP id
+ ffacd0b85a97d-439d8df7620so540508f8f.0
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 26 Mar 2026 03:27:21 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1774520840; x=1775125640;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to;
+        bh=Z2U9ZfzOl8dAf+aGpiM3Kfe8faOSXgQyyYf9gqfmYXo=;
+        b=ck2MbR+oREKht+cT2xk7/mqJfHMBew+uXdgBivX5JoIx0reApeZFLf7SdyGBmVZY98
+         wyJzeenyzf1RiWYCLvJN4t2RrwZy0MTWL1UX9bAXlc6Fe9TggoPyxErd5gTURnw+gcRD
+         n/AxkJ0mJGtRv37bJoIGcKusk/YhU2QyPqbfNcYo0hlwLywzCsSQNoVOOsscvNvkop+V
+         5KW+BVoZ4EkOj6R71QS4Upviu+hZapZohP7+UVinPX31UPuFdUwkdLcWo5GpN4Js8ACh
+         72bdG4Ih8JPMD9QMnqcyAq3E5dy1B8zGmxkGIP3Rei3ANf6s5WRWSrgIM0WHmHb1SkWW
+         OBvg==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20251104; t=1774520840; x=1775125640;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to;
+        bh=Z2U9ZfzOl8dAf+aGpiM3Kfe8faOSXgQyyYf9gqfmYXo=;
+        b=W600B4OZRxTtSMUXupnOMWDPh4nNZ3vqKz4/j93YdqcdYdqgDFPex0mvvLVadxEiv9
+         4JS9Fz064zj4PwOhq1S5QFv0V0wlNQHtm4n5hsVG+ueQswSbb9wEFNXjTzrl3iYctAND
+         aSYLF0unAzQMllhsqsMkk6XyDs7yYCywvV0Hh/xL7LWBIsVFe7Px8CM1s/spvAqQjMVZ
+         t6dt0+hXf2kqr0LSfJlYJ0tlFPIMDGkl9LM59lElqmZGPYL/zRtyzw4tAAumvlNZYtqR
+         xUokT6jpXMf++FYx6KjvbttWR9LQ71E6SWOga1Xo9gotMens7UtBT7AwvAqjYOdGtCCl
+         Ab1Q==
+X-Gm-Message-State: AOJu0YxZMpDaGM9+jdL1FoY56uwYho7sPpdc0hP7QIAMEWzQnJS9SVUL
+	vX+h06KBU/QAzamWXL9+5YTfymXfIT3Gy6qGYeULF00Dr3xpBBd1qaxbWhRmcsMtq1o=
+X-Gm-Gg: ATEYQzxB5gANg2+4vWQH3DHP4MXieNWZO0TeHc1WBwLWIEZH1AivI6FeABOkl46zDC2
+	WG8XwrS6HK7YTJ+o7WZBUmpsUuyYWfQyN0YiukbPzmOXEEp2uNMzpJAhHCXDKW3HaUx/Qay/uAX
+	UQo4ahKIOIbqWwFyvxZ7vjjCH7aGYB53ivtbt3fmzdOnEYJLthKGpvyomAwWN6sJ1prF4HLH7fP
+	YfEy6dYQw6TJ9LzXhgkupht3Qm13n4Yt7bAne2T5J+RfbJ0dKdwtqxAxR8z6r8vyChPkWkATBh4
+	tSVjdXrtVArUws+bD+2Hlzk2fIhy9nGTIC/PZt+9u6WJldTXfwSLPf9HiIy43aFT1Ov7uvm5sQM
+	hFOKPI+tQ+FHQoz+bqzItcc7caDC4BuZi7mji/YMB4PGYU0VCNMnDBu+E2AiEGpY1feo+8KNlrc
+	vBAt7gOXx5wCbKY5yERmYd3oqCZ/bRWOLz5Q==
+X-Received: by 2002:a05:6000:2c08:b0:439:fd13:5c48 with SMTP id
+ ffacd0b85a97d-43b889f5701mr10757525f8f.31.1774520839874;
+        Thu, 26 Mar 2026 03:27:19 -0700 (PDT)
+Received: from [192.168.0.35] ([109.76.111.26])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-43b919cf2d3sm6912278f8f.19.2026.03.26.03.27.18
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 26 Mar 2026 03:27:19 -0700 (PDT)
+From: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Date: Thu, 26 Mar 2026 10:27:45 +0000
+Subject: [PATCH v3 08/11] arm64: dts: qcom: x1e80100-lenovo-yoga-slim7x:
+ Add pm8010 camera PMIC with voltage levels for IR and RGB camera
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+Message-Id: <20260326-x1e-camss-csi2-phy-dtsi-v3-8-1d5a9306116a@linaro.org>
+References: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+In-Reply-To: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Rob Herring <robh@kernel.org>,
+ Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-kernel@vger.kernel.org, Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=openpgp-sha256; l=2225;
+ i=bryan.odonoghue@linaro.org; h=from:subject:message-id;
+ bh=OBKmCOYcz8QE5U8irX1KuYqE9atpmhfMPSWfgjZ3RMc=;
+ b=owEBbQKS/ZANAwAKASJxO7Ohjcg6AcsmYgBpxQoc9Ov3/Wx1VhsZLMFlhP55eRCY2MI97EWJA
+ hNpwpGRY3GJAjMEAAEKAB0WIQTmk/sqq6Nt4Rerb7QicTuzoY3IOgUCacUKHAAKCRAicTuzoY3I
+ OgBRD/9Zgqn5dJDotzB1xBcyxR8G6kzFRw0gc4AhShxrlSmMDsSf6+YpDHgguR5rya6uYyAAeMR
+ NIio7xAa0CjJCBGKr30Qgjc1sS9ndbfforRZH6NzTDNy0gMDr7PEU8OSHR1Ep41Er0IiVkOif/7
+ Zksah3iqGTPlAG1qkufOZzK9yke+JCuJ+Ze1Zvleqdg8sweNSYwjZWit8qQLjXRu90+A6D5VNmZ
+ Bl3avuftn3Y8Rdv8Wf1V+ci17J+YwuQSiGDGSW4wF+ErTX8q+AhIDjDTWydwGQ+kIojHkhEVSOE
+ RH93Q9X5ZVIWRSLqxtzTUYvWDFkTX7hLAVtCl2asOGUcqstDDp2Pj743kOkCnTVW3PpDuFRKnq4
+ ueeVtuNjdNqVHlE2jFaSLlYdSC2a/65x6zFxRIz2JBA8/06MamqpuxoIHNGMWUeKrBD+lAVSM6O
+ ePA0mA0x5TQ23GKEsHXhaJos0NHqBwwM5LE43PRnmgZoXqCo4EqbTfVhOjKz3/5ttWPZ5XyjrgN
+ y6+MdlE0NHB8bGYR9hyyw6l5NTOy89h2z6aTJchPlmL+Hg5xRKhOFqke3cMSufgKUdnBC6Vzj4H
+ cHo+ceqCfHrhXf9GjN4iviMEk1mkncVxj4BjgRtUzqsiFfuDfhI6urKH7I3wNnzTzV8t+or39jL
+ tZcclvGxyCmPaUg==
+X-Developer-Key: i=bryan.odonoghue@linaro.org; a=openpgp;
+ fpr=E693FB2AABA36DE117AB6FB422713BB3A18DC83A
+
+Add voltage regulators-8 for Camera on slim7x including:
+
+- vreg_l1m_1p2
+- vreg_l3m_1p8
+
+Signed-off-by: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+---
+ .../boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts  | 51 ++++++++++++++++++++++
+ 1 file changed, 51 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts b/arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts
+index d6472e5a3f9fa..f10dff1da7f8e 100644
+--- a/arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts
++++ b/arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts
+@@ -795,6 +795,57 @@ vreg_l3j_0p8: ldo3 {
+ 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+ 		};
+ 	};
++
++	regulators-8 {
++		compatible = "qcom,pm8010-rpmh-regulators";
++		qcom,pmic-id = "m";
++
++		vdd-l1-l2-supply = <&vreg_s5j_1p2>;
++		vdd-l3-l4-supply = <&vreg_s4c_1p8>;
++		vdd-l7-supply = <&vreg_bob1>;
++
++		vreg_l1m_1p2: ldo1 {
++			regulator-name = "vreg_l1m_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1260000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2m_1p2: ldo2 {
++			regulator-name = "vreg_l2m_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1260000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3m_1p8: ldo3 {
++			regulator-name = "vreg_l3m_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1900000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l4m_1p8: ldo4 {
++			regulator-name = "vreg_l4m_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1900000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l5m_2p8: ldo5 {
++			regulator-name = "vreg_l5m_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <3072000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l7m_2p8: ldo7 {
++			regulator-name = "vreg_l7m_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <3072000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
+ };
+ 
+ &gpu {
+
+From patchwork Thu Mar 26 10:27:46 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Patchwork-Id: 14497103
+Received: from mail-wr1-f47.google.com (mail-wr1-f47.google.com
+ [209.85.221.47])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES128-GCM-SHA256 (128/128 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id D5EDD3C8732
+	for <linux-arm-msm@vger.kernel.org>; Thu, 26 Mar 2026 10:27:22 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=209.85.221.47
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1774520844; cv=none;
+ b=m/2ov5skYyprU9qPr7rRUjXn6qIt5OPOiEhKARzQeSY+hpo2mFb2v8fRUtgP6EjLxc640tHi8CGpx7ZSEgXZcm8CPuuahmO/+mz7vlfBB7dm5ZsKLychuX2zsKViNbbdyRggCXqyekdPn6Kfvl4tJtCNy9F1q5X8Zj6mthYBZrA=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1774520844; c=relaxed/simple;
+	bh=A1+PPN+ZOaz3K3/onvE9mBZ0QQ0QnXOga5ILQXc9ACI=;
+	h=From:Date:Subject:MIME-Version:Content-Type:Message-Id:References:
+	 In-Reply-To:To:Cc;
+ b=VyUTtL0d/pJCJGNHWzKVG4d2wQSHQFx7FU/W0pyUju/6nzUMhM+SkP/63hEiBRz80QGxE5TGLSVV8DrHYq6camE6Sp7tNG6LeUEHms+I0grXB90k4fcJRiQwb6FW0xCji2UVirF6YiXpX39dNv5orACVnS2gSKUAbZYzejvon1Y=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org;
+ spf=pass smtp.mailfrom=linaro.org;
+ dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b=tYr0AiiA; arc=none smtp.client-ip=209.85.221.47
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b="tYr0AiiA"
+Received: by mail-wr1-f47.google.com with SMTP id
+ ffacd0b85a97d-439fe4985efso587631f8f.3
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 26 Mar 2026 03:27:22 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1774520841; x=1775125641;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to;
+        bh=XlEsJL64WOZVJt9wnraS3EcQnsaIsfnsMni1+t4/jZI=;
+        b=tYr0AiiAZKRFLu9N+Nvnv9GW9lvbcia3lUKFaDpjFalDev4Q/K59JNcrzMu+OrTkP3
+         oxrRaRUhMLfGFnARiged1SuZvsEhlhDnxhfBtVu3S3TxTfF4mUgwMmJauXd/Rrlcih8H
+         DNmj27yluUZfPcXrzwe9QMI6Cj+BtP5jA7L2POQGu7sMnIVoleazRrnFH5shEEwLLuvh
+         IRyytkKIK5ZDZxbQSd5aiAComxOPJwYZ/LlrChmSWTRZYJeptgTNtFYi8Vt/K+bAbJYR
+         qzbdiTy2IhFQY8cUT33DxeToDtS4MqCyQhJ/bl2PXd+D6AZNGoyp235CTvZa5Qr+2fBv
+         eHRQ==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20251104; t=1774520841; x=1775125641;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to;
+        bh=XlEsJL64WOZVJt9wnraS3EcQnsaIsfnsMni1+t4/jZI=;
+        b=dcf7H50tRk0rxPo0WovpA0VKkZPqVXL1vEJ86q7TibsbCAkoEWv0pNK5pFZahM3lt5
+         UADSYUlJgrnMcoYw7ojMIW+bT37qbm22Q5rx46TYXr5YGU03s0/L6wTriO2JPQustDC2
+         sAP6jxqVNVgp3+GqIVmCEMz4TCVAxG+4iFGa+8GHnqSLVRdUs80uP79902Cx1A4mdWWL
+         VeCC/nhj0a4+KCCpMVsk4piFtQ9TfFAx7FcfpyV6TY/iUGlcyMFowmHr7IB6eUKodUmV
+         DgbOwuDWeut9ZDkVVVJE6t/w0nZ8hQtH+lrWaUVONnCy1RNsUKhsB+/qIsudsOpDZEiM
+         +5QQ==
+X-Gm-Message-State: AOJu0YxzW9ZcDXc87s6Mts7ydfHyD28GYmh3zF1C95mHl7GpKacg+tw7
+	t1RoY5HRBOG+kr3c6tpHmsfrboWoRDC4zSK/WElAer33GN0V7cX75KexxF+uS91XCzREmZ1Qp5e
+	60jmZ
+X-Gm-Gg: ATEYQzxJU3RP/hqOU9G8B0tTBeRLxxmJc0j9wSEg2GRmmjxwZZXL+LVwU9RYs8lfCJI
+	zjRdk9y9OMoeY0njLews8VbzwSjk3LbxRCRYmB56PB9Y7DdS2FB1M0KL/QbNieFlipF39X8IOkT
+	D7qmWP1ygmwwJgCeopxDKlCg07DyzwarMg472qTf9gm3f0H7w827JBpDFedfMf6THahW3slGh2p
+	5ByuXvGOcW2fEFDkbg6sdz0k7WdnmPD4DsO197AyyIA+fBonT1oCNCsdexItws61SU+gutkgJkv
+	GwcXvvjp/E4+cbwdqfQkZj9CN4M+X1mMoN9iNy7jFrNS2VpMluco+qxyfRutRPz0PNQZqshbnFi
+	uZLCgjWL53HRjWhxI+VK3iyzsVQhmfD6JJVeN+Xcl2B5wGHvPt1AjKRUFYhVuuD92rQ5w1jBbG0
+	bv2o5okcbClI2UtwdYSObA2Efp1fkxWeFQ2g==
+X-Received: by 2002:a05:6000:1847:b0:43b:584b:96a8 with SMTP id
+ ffacd0b85a97d-43b88a36584mr10856779f8f.47.1774520841044;
+        Thu, 26 Mar 2026 03:27:21 -0700 (PDT)
+Received: from [192.168.0.35] ([109.76.111.26])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-43b919cf2d3sm6912278f8f.19.2026.03.26.03.27.19
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 26 Mar 2026 03:27:20 -0700 (PDT)
+From: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Date: Thu, 26 Mar 2026 10:27:46 +0000
+Subject: [PATCH v3 09/11] arm64: dts: qcom: x1e80100-lenovo-yoga-slim7x:
+ Add l7b_2p8 voltage regulator for RGB camera
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+Message-Id: <20260326-x1e-camss-csi2-phy-dtsi-v3-9-1d5a9306116a@linaro.org>
+References: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+In-Reply-To: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Rob Herring <robh@kernel.org>,
+ Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-kernel@vger.kernel.org, Bryan O'Donoghue <bryan.odonoghue@linaro.org>,
+ Aleksandrs Vinarskis <alex.vinarskis@gmail.com>
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=openpgp-sha256; l=1120;
+ i=bryan.odonoghue@linaro.org; h=from:subject:message-id;
+ bh=A1+PPN+ZOaz3K3/onvE9mBZ0QQ0QnXOga5ILQXc9ACI=;
+ b=owEBbQKS/ZANAwAKASJxO7Ohjcg6AcsmYgBpxQod+R7uaWXuxiweRyU2Rd9JoFv69ibQaTtFv
+ HkpDxFtnC2JAjMEAAEKAB0WIQTmk/sqq6Nt4Rerb7QicTuzoY3IOgUCacUKHQAKCRAicTuzoY3I
+ OgMCD/92DiRpNI4s2VZ2cfhRL93LMx+EOBSnKcro9fU8uac+fI4ym6wQZ0AhPYZMbD+2yL3XKWq
+ qBB5zXw2WbKdNFk66YC5e8DxowZNEvz3G8GcBgqsQ34UE5oZb+x3ywSCrn1n1kCIgleajWS6Vu2
+ 82YBSIpP9nGL4ZGoQyeqy94WjYI1nXzTla1sxB+5htJH9VD1AqwHQF2BFGqj08EAZtv66mQ3AGv
+ CPO1lIDpMaDO9DhL+X4aJhJneqpi3LvilTvAE4tmKiIyI7PrZeKD0Ll8RCdYYxnPkp2km6VRLEb
+ MgYhM5HpY03+EQ6xrm0RJFFI0/chrU8HpxTCng2yPSNGvyoI6/pDX+tjzwYFp4IeuYNAaXlJxx7
+ /yEGRo91WkR4qnzrb1gjWqx5HAO7z2LDfrdv7Ols2WUqjGjfsQV62WgoWwmhwH01Ms8EIVSgtWT
+ s516KioKILjD+7Akfzm0jy5diYD6XfNDVVFEMnzCp4wNtuvPhBTjDHbVeakQpvWeD63wM2Y2TWh
+ UblJ3MtQTUMlelp6zeLqUvS/FkEvj+qoi9q9Sug6PZDEsV/DKXTf1iZPJUBlaFVSEhEKVjcqRWB
+ /tOtjZK4jKh9otmH9fr0qm9jBX56fji/cfOFADoqd9X+pScRluJC7/KxOh1xerpvstiTkRhejKI
+ Yc7bUlSHgisYOMQ==
+X-Developer-Key: i=bryan.odonoghue@linaro.org; a=openpgp;
+ fpr=E693FB2AABA36DE117AB6FB422713BB3A18DC83A
+
+Some sleuthing work by Aleksandrs Vinarskis in the bowels of the ACPI
+tables for this part shows we need l7b_2p8 for the avdd supply.
+
+Suggested-by: Aleksandrs Vinarskis <alex.vinarskis@gmail.com>
+Signed-off-by: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+---
+ arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts b/arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts
+index f10dff1da7f8e..b09b6c87132e9 100644
+--- a/arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts
++++ b/arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts
+@@ -552,6 +552,13 @@ vreg_l2b_3p0: ldo2 {
+ 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+ 		};
+ 
++		vreg_l7b_2p8: ldo7 {
++			regulator-name = "vreg_l7b_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <2800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
+ 		vreg_l8b_3p0: ldo8 {
+ 			regulator-name = "vreg_l8b_3p0";
+ 			regulator-min-microvolt = <3072000>;
+
+From patchwork Thu Mar 26 10:27:47 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Patchwork-Id: 14497104
+Received: from mail-wr1-f52.google.com (mail-wr1-f52.google.com
+ [209.85.221.52])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES128-GCM-SHA256 (128/128 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id D12B33E4C85
+	for <linux-arm-msm@vger.kernel.org>; Thu, 26 Mar 2026 10:27:23 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=209.85.221.52
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1774520845; cv=none;
+ b=ovZpAn2w3NedZSP+5um4bYST7I7TMoojq+HN1M2Dc70qEpjHCyJ42MxdUSzxnHlZ0+VvlUDt9ucvAMr5pPa5Tkyg/OT8imLixhObnJ5qyhhAvSiA6IfqmtW0onWV5Y2X0jA0uuoDRq5lBwfQAUeH3qdCof65JCdaF5pbXnE2cPw=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1774520845; c=relaxed/simple;
+	bh=5mrLHlysykFhdYjeny9e0IvSvZETUsnH0rBTXjiFWAE=;
+	h=From:Date:Subject:MIME-Version:Content-Type:Message-Id:References:
+	 In-Reply-To:To:Cc;
+ b=knvq2QZtVwrtSdRYdz+viqaYioSTC0y3605fvXe9auSVDEC2ewGDYR9HCbZVCT4rvgz8ueT9vMxAWmlPi+wSHCguMkLSoJQ2PtHSr6zuVBRQDdiGzMdNYVGlNpS0TityvHnEqVkHjcXCcEhj4GF7SrZRzclcB2LvY+JXFnva3qg=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org;
+ spf=pass smtp.mailfrom=linaro.org;
+ dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b=bRfwuCiV; arc=none smtp.client-ip=209.85.221.52
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b="bRfwuCiV"
+Received: by mail-wr1-f52.google.com with SMTP id
+ ffacd0b85a97d-43b983bb07eso142631f8f.0
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 26 Mar 2026 03:27:23 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1774520842; x=1775125642;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to;
+        bh=7lSlEhCD9G1AWINy/iJq2Q0jUNopKJowuDsWpnazgRU=;
+        b=bRfwuCiV4GJjHNhx11l6Jt2j26gxZsy2TrYtKWvsviBm0l0guc9myIwBlSBT+W/a/U
+         dwSLrRZxtKYNeupORvBJnGwJdNa3ahhzAzigQRz6a8OMc96y2NopVy7INftgG1DddwH6
+         Sme3GeI1Iuty8CqAmWZEtR2QhANzmB/7D2515M4FUM/cNFcwJDpIxJaKGkWCzK2KksPa
+         BtDh5Q8jpblsDvsu7ART4kAaT3YO7O6mWMnEM3t2QUhhfezRWjhPNj9/1+4Ev1t+TEAX
+         uzkvahTJ0A+NWbh7AM2MfJ60nDdSDj3G+TQj7kTz+CLgQLfPL6Xc0GJjClW92E7V0dHJ
+         bjqQ==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20251104; t=1774520842; x=1775125642;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to;
+        bh=7lSlEhCD9G1AWINy/iJq2Q0jUNopKJowuDsWpnazgRU=;
+        b=dUDpu6UElhjWPpdU3NFsTjguy1bHgcoYY/fUQU9qEcJlxlI/EJzc+RI68QCWyX/mCT
+         +ezuyRwXvwG+WAp/4bzHyaXnxEW+cAjOY78V0gvsABFV0ghE9cCrq2Zpz1qyexR/3AHY
+         pF/RWt3jwHk0cP6AZr+oIGMAmgxC/LOFRc/7MM3fL4xYRDEtKFNGMNyhk1Dv9NCl2Fwt
+         US36fSIn5fClMSdEvPdsYVrw8apnLAqD/57B3FzOnTrthrEt1ZC1vXtRwees3SdP0o0u
+         T92BVcxg0+cz+Xx2gVxI9tWpJQf7nPXQQ5EGLTSjAo5/VqbzP6Fb9zfOIIDqp3yW2gPS
+         bo4w==
+X-Gm-Message-State: AOJu0YyRw8Vs8orWtcFWTGlxWTOSuAmBWQC8ZuF5hbp8hkvAe5w5pkYl
+	3WaQbF2artkLs0kpkjQppFPxYQUgxq8DUovZhSibdkZBhEaWu7VdMAROQ5GefoXH21Y=
+X-Gm-Gg: ATEYQzwcMKmFDtr8j1zS2WeWyJtVrZ6hx9/ZEWaN+S+RvjNJbC8fByulC+fQJkh1JUk
+	+/seckRg4gNcLoeJOde5RvZTYc5NNo26/Zc2h1EjTzRetEnqXSAjGJWifiJ2YNQF1w4ICMyX6HC
+	lmOQ8E/GEwzDpp5bE6/OUaeWsKR068R/rQTqxDjIJQ8hQ8MUhopEYCh68ep+3B0WMrhQS7RIjVp
+	71PTBkSH/m4XIyUPX6kolXyZ4oAMtweBHf8M0In4xltFMB15nTpTnRvLRNjhv+vhNPiB5vnRO2e
+	r5dxdJidnunhHSW/IQaj+NRhQCMXvuhehhcOJS/mvI4tGdjitZk8QtYOpBRW/m6OFISwKEj7sCR
+	izoUj+9HTWC5aC7Wn+57vh30Rej23V8EApx6et/guYn8TAzAxF5aiZ1u0KSTczuiiw7fvua3pWI
+	3HMnMxsDTCZOeFW7nSqtwkTULnpiaP40Q9Uw==
+X-Received: by 2002:a5d:64e4:0:b0:43b:62fa:e3f0 with SMTP id
+ ffacd0b85a97d-43b88a412demr10577724f8f.48.1774520842179;
+        Thu, 26 Mar 2026 03:27:22 -0700 (PDT)
+Received: from [192.168.0.35] ([109.76.111.26])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-43b919cf2d3sm6912278f8f.19.2026.03.26.03.27.21
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 26 Mar 2026 03:27:21 -0700 (PDT)
+From: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Date: Thu, 26 Mar 2026 10:27:47 +0000
+Subject: [PATCH v3 10/11] arm64: dts: qcom: x1e80100-lenovo-yoga-slim7x:
+ Add ov02c10 RGB sensor on CSIPHY4
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+Message-Id: <20260326-x1e-camss-csi2-phy-dtsi-v3-10-1d5a9306116a@linaro.org>
+References: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+In-Reply-To: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Rob Herring <robh@kernel.org>,
+ Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-kernel@vger.kernel.org, Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=openpgp-sha256; l=2557;
+ i=bryan.odonoghue@linaro.org; h=from:subject:message-id;
+ bh=5mrLHlysykFhdYjeny9e0IvSvZETUsnH0rBTXjiFWAE=;
+ b=owEBbQKS/ZANAwAKASJxO7Ohjcg6AcsmYgBpxQodHu+T0xONtduhALiQzO8vEtcFcD1b4orRq
+ 7oP6Y9XyD+JAjMEAAEKAB0WIQTmk/sqq6Nt4Rerb7QicTuzoY3IOgUCacUKHQAKCRAicTuzoY3I
+ OluxD/48hcX5spmpdQYuMfiE9QNclcWDMbKV502XAyuURAlOoUkfhrcPqvL9ELQRiuZMFWkYqEX
+ iu5LFGtlyrfzDW63l9G37bUP3q8FYLvoWVuZcFl2nNgueN2woYCnfjsh9fgScG/01Z9qrtkoYSZ
+ 1PMwMf2N8EObJTuBKyro8w3ofQAhtPLKWqEjQYun75spnWHM1VxfyZNmClkNWBTftfV71cyHWrJ
+ 2+mxLv07l6W3vpHbNxDnlEf25sforzIx+5p902gg1w8LAlO+ZlEXCiERM0cYi7j6Eg8Q3ARqoku
+ l/x4aO0DCX5tGChgtzUJwnZ5bQ4pCtj22eO06ra5CgG3z+9vhb+7EhrouVf0Zqx0b+NBtTXw/mT
+ r5dgtyNEjQ2L71AFDbZLueSs5AC1mkeelMVflqiswSE0A3Bs3hJCSTrozLUBfJlirTqg482AYoz
+ McfuvryFEsVUcVcAI/M9Y5gReIYfSmvunNghw34fgYdzkFIuRxTM5viLK8Sl7i/rKzGEn6TdW3+
+ j+1kza3fCCaBaAllvXV0Yy2EvjJ3xH/runU3CBq8SDwp10iIef65XvBSSesplp5JTw/jKNEJojU
+ ZmA/P2ah4UVWqqlrzRQ5MeEcSX98r5RNdj8S9syzj1a7/PW7+g6GWjBVyZQOsmTTa6zpJeLbEYH
+ arPqTL+VPYZFJHA==
+X-Developer-Key: i=bryan.odonoghue@linaro.org; a=openpgp;
+ fpr=E693FB2AABA36DE117AB6FB422713BB3A18DC83A
+
+Add in the RGB sensor on CSIPHY4.
+
+Signed-off-by: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+---
+ .../boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts  | 77 ++++++++++++++++++++++
+ 1 file changed, 77 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts b/arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts
+index b09b6c87132e9..b1f894a9805ae 100644
+--- a/arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts
++++ b/arch/arm64/boot/dts/qcom/x1e80100-lenovo-yoga-slim7x.dts
+@@ -7,6 +7,7 @@
+ 
+ #include <dt-bindings/gpio/gpio.h>
+ #include <dt-bindings/input/gpio-keys.h>
++#include <dt-bindings/phy/phy.h>
+ #include <dt-bindings/regulator/qcom,rpmh-regulator.h>
+ 
+ #include "hamoa.dtsi"
+@@ -863,6 +864,66 @@ &gpu_zap_shader {
+ 	firmware-name = "qcom/x1e80100/LENOVO/83ED/qcdxkmsuc8380.mbn";
+ };
+ 
++&camss {
++	status = "okay";
++
++	ports {
++		/*
++		 * port0 => csiphy0
++		 * port1 => csiphy1
++		 * port2 => csiphy2
++		 * port3 => csiphy4
++		 */
++		port@3 {
++			camss_csiphy4_inep0: endpoint@0 {
++				clock-lanes = <7>;
++				data-lanes = <0 1>;
++				remote-endpoint = <&ov02c10_ep>;
++			};
++		};
++	};
++};
++
++&cci1 {
++	status = "okay";
++};
++
++&cci1_i2c1 {
++	camera@36 {
++		compatible = "ovti,ov02c10";
++		reg = <0x36>;
++
++		reset-gpios = <&tlmm 237 GPIO_ACTIVE_LOW>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam_rgb_default>;
++
++		clocks = <&camcc CAM_CC_MCLK4_CLK>;
++		assigned-clocks = <&camcc CAM_CC_MCLK4_CLK>;
++		assigned-clock-rates = <19200000>;
++
++		orientation = <0>; /* front facing */
++
++		avdd-supply = <&vreg_l7b_2p8>;
++		dvdd-supply = <&vreg_l1m_1p2>;
++		dovdd-supply = <&vreg_l3m_1p8>;
++
++		port {
++			ov02c10_ep: endpoint {
++				data-lanes = <1 2>;
++				link-frequencies = /bits/ 64 <400000000>;
++				remote-endpoint = <&camss_csiphy4_inep0>;
++			};
++		};
++	};
++};
++
++&csiphy4 {
++	vdda-0p9-supply = <&vreg_l2c_0p8>;
++	vdda-1p2-supply = <&vreg_l1c_1p2>;
++
++	status = "okay";
++};
++
+ &i2c0 {
+ 	clock-frequency = <400000>;
+ 
+@@ -1410,6 +1471,22 @@ &tlmm {
+ 			       <44 4>, /* SPI (TPM) */
+ 			       <238 1>; /* UFS Reset */
+ 
++	cam_rgb_default: cam-rgb-default-state {
++		mclk-pins {
++			pins = "gpio100";
++			function = "cam_aon";
++			drive-strength = <16>;
++			bias-disable;
++		};
++
++		reset-n-pins {
++			pins = "gpio237";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-disable;
++		};
++	};
++
+ 	edp_reg_en: edp-reg-en-state {
+ 		pins = "gpio70";
+ 		function = "gpio";
+
+From patchwork Thu Mar 26 10:27:48 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Patchwork-Id: 14497105
+Received: from mail-wm1-f49.google.com (mail-wm1-f49.google.com
+ [209.85.128.49])
+	(using TLSv1.2 with cipher ECDHE-RSA-AES128-GCM-SHA256 (128/128 bits))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 08E323E5571
+	for <linux-arm-msm@vger.kernel.org>; Thu, 26 Mar 2026 10:27:24 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.client-ip=209.85.128.49
+ARC-Seal: i=1; a=rsa-sha256; d=subspace.kernel.org; s=arc-20240116;
+	t=1774520846; cv=none;
+ b=gqwyM+C2V3zGKz6Voi9L+n881AIC9nvAJwemP51KEmcMvVU6uwcvRORt+uAjNaR9OAQ95ETU+P+LUmdQ1Hv89YH81krni7tmrPVeGOY/SeqAukUYtztWCP67F0tiXixnHAHSdgM9PrhHOkXB4JCyHJGKlCFouVMAHGn0CsBWIQM=
+ARC-Message-Signature: i=1; a=rsa-sha256; d=subspace.kernel.org;
+	s=arc-20240116; t=1774520846; c=relaxed/simple;
+	bh=yTMS3LiJTjDuOiNDB09ZSSgypKoywGixPGrJ1fa5Ttk=;
+	h=From:Date:Subject:MIME-Version:Content-Type:Message-Id:References:
+	 In-Reply-To:To:Cc;
+ b=KteP37h7kV5ULOY/PinOjsRzwH1SiTv2wyxoWbDmPBmc7iY6U64v5iabfPp0PGZbAqq0WbLpPv2nKIvwMY6Z/W8DYRwkF+tjkDgkBRbktAENZEMohqoBDMJw1dT4reOAcejJq0VLYBJXZveldAimio7gceHe5hhgp/5i2QT0Jt8=
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org;
+ spf=pass smtp.mailfrom=linaro.org;
+ dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b=Sskr3OMk; arc=none smtp.client-ip=209.85.128.49
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=linaro.org
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=linaro.org header.i=@linaro.org
+ header.b="Sskr3OMk"
+Received: by mail-wm1-f49.google.com with SMTP id
+ 5b1f17b1804b1-48700b1ba53so7925555e9.1
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 26 Mar 2026 03:27:24 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=linaro.org; s=google; t=1774520843; x=1775125643;
+ darn=vger.kernel.org;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:from:to:cc:subject:date:message-id
+         :reply-to;
+        bh=9qUYtiFP1a7tMgoJboSqNqxWMAoNj05TUmYsZNo5Pj0=;
+        b=Sskr3OMkLPOlwCXkDku2NTRZnOZiHO+ql84u1Kx7PIN9yBeQe1J8S6WzVPum+lbrfa
+         XA2zq3kN9RfnBQXyTHTk6GVSrmOoRXkOyzTIdQbTkGaeQj9Vwk3mLvVqdYe8K/FS5XnF
+         sLXo5LkfNtR1xyVo9XFtnH3kzAgVafV7dYhTzq+/5W9+fl6z7XeatBYaAhHJIS5XgGcc
+         Bqj6IurMsf6J4dyYxIPPnAySuHMZkDsJkpHkPwQOsPvA2azkPtsucmtPgB3ikqDuUprc
+         5PV5Dwdy5eehfbUJNxNHzpjRStKaqiqUc4Pzg1L2rWBKYAB7t0a8A4CDLaQrncewI1VV
+         tCXQ==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20251104; t=1774520843; x=1775125643;
+        h=cc:to:in-reply-to:references:message-id:content-transfer-encoding
+         :mime-version:subject:date:from:x-gm-gg:x-gm-message-state:from:to
+         :cc:subject:date:message-id:reply-to;
+        bh=9qUYtiFP1a7tMgoJboSqNqxWMAoNj05TUmYsZNo5Pj0=;
+        b=Mqdnq/dir38frAgza+gj9mDQp2LuBoMIKVq8JUQw1v61UZ/201ysuym4GzDakyn44V
+         ooQtv9iNagI+J8rEOiiqW+8+D996sL+oq1nnKueLuQCJM3tH0k3u8IcxvnGPLkKGYFp7
+         tHZhVHv3b+1U6cz5oXJXMUSpX3Xpf17R/DDLarPa2MV1AxIU28+ss3LxWTH8j7baawGs
+         DrZ835dj2mnP9WuNCGrBZ45Tq1Cr17e1aa61E01/2UkGVnpTj5fcHAlefrF966y9gb98
+         3EeJpwnllORmgrDQqXevhgINYmE8nIjVjdMmMgdqb6ovrYG5XHVWsGnN9lnP1BuDEoHO
+         Bptw==
+X-Gm-Message-State: AOJu0Yy2EZMyUNbVLeLFhiKyoEzXaiDcL9L2ipCF2kpuUg2k0Xb1+5JI
+	SaqmTH+TMavnljVCKkPaBnRbUicmgBDGppRrFqc3g1YUqqHF9FFyZL6FoUdV4oB06fk=
+X-Gm-Gg: ATEYQzxfVVuhos79jaSMuHBVMWMqgewDXBJm6baE0cm4gBzZugoa0ddaxG1QA53GgxD
+	M6ini4u9tggMh3UJJKZkGoJ7lnqxy3BVSlTqNL2emq7ATqrXACihoEM3dw3fwYg9Fn25hmNp2vu
+	LOl/9CI+yfiYJrjYHK7uk8VaIbIfMbzpmdU13ah9I3zsBwIKXTtxkcf7WMzlpXRe44ZEiiZCCnP
+	uv5Kt0NS1XDINthSYVxhUGM8CPLxdI5Oji9bN5JDaIYlHF662FKOIqxgvREF/SKeNgYaCZ9ZFiy
+	xb4ae1unnsVp8aa97RF75Uzepwb0URqMZMFAMR5qhYcQbf9e2PEak+3xjyegB3o8DKlqMSlBqtZ
+	NbKXORYfYzjvqpKzo/76FXBz7jtnkBElOpq2F2vAGWaiDBK5YeeDaBQz3aNWQtFBr7zIDT9jbTG
+	PZkW88Rhrsi0ST4SJOtkqgSV4b6f7Z9WBXig==
+X-Received: by 2002:a05:600c:4685:b0:485:3eba:ab96 with SMTP id
+ 5b1f17b1804b1-48715fc3725mr108737285e9.3.1774520843277;
+        Thu, 26 Mar 2026 03:27:23 -0700 (PDT)
+Received: from [192.168.0.35] ([109.76.111.26])
+        by smtp.gmail.com with ESMTPSA id
+ ffacd0b85a97d-43b919cf2d3sm6912278f8f.19.2026.03.26.03.27.22
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 26 Mar 2026 03:27:22 -0700 (PDT)
+From: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+Date: Thu, 26 Mar 2026 10:27:48 +0000
+Subject: [PATCH v3 11/11] arm64: dts: qcom: x1e80100-dell-inspiron14-7441:
+ Switch on CAMSS RGB sensor
+Precedence: bulk
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+MIME-Version: 1.0
+Message-Id: <20260326-x1e-camss-csi2-phy-dtsi-v3-11-1d5a9306116a@linaro.org>
+References: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+In-Reply-To: <20260326-x1e-camss-csi2-phy-dtsi-v3-0-1d5a9306116a@linaro.org>
+To: Bjorn Andersson <andersson@kernel.org>,
+ Konrad Dybcio <konradybcio@kernel.org>, Rob Herring <robh@kernel.org>,
+ Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Conor Dooley <conor+dt@kernel.org>
+Cc: linux-arm-msm@vger.kernel.org, devicetree@vger.kernel.org,
+ linux-kernel@vger.kernel.org, Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+X-Mailer: b4 0.14.3
+X-Developer-Signature: v=1; a=openpgp-sha256; l=2061;
+ i=bryan.odonoghue@linaro.org; h=from:subject:message-id;
+ bh=yTMS3LiJTjDuOiNDB09ZSSgypKoywGixPGrJ1fa5Ttk=;
+ b=kA0DAAoBInE7s6GNyDoByyZiAGnFCh2hZiUCt7dn2uDZwYpcX9GKllyuWiOmK6maH3YJwPuBJ
+ 4kCMwQAAQoAHRYhBOaT+yqro23hF6tvtCJxO7Ohjcg6BQJpxQodAAoJECJxO7Ohjcg6Kx0P/jnv
+ r62aWeRBCoUEt7OdwhRsZh0VrRQgkoBNWvBqDELblTjlgWxu1up5MWcY+P7zpi3LylFxLCYHk/+
+ 1TMpYbLsj56j3sjr/SDvLxwZafkYImWwpzSP49Mc5fmNfr8dEno161WGGg20KF/o0Ag5CiQbgFB
+ J5r8z+IakDBjFTfowR26+9WrlPNzu3JcBa3ajuAZ2EgVTFz5D8uQJ4MDtLQXgm+9VH3a7gwNnvz
+ smdvP4tfZCJUtGlLubFVm7PCgWp0md6seemttze3ytNLLnYl+faCVSkdTqD0yFRL79HyAU4NFfT
+ jU5/SBgOri6UE38q7z6nSn4DeJu4gj1aCkJ0u86+NtQvL4Pv+U/1LI53b2CjUQiG7747LhWo8rM
+ fa6WWvg+/xXwHY1cbLrjJFJHDBZTTFWjFh6CpaTpuBkm6UeaIMbcpL3RjL3GkMdipiVt3qc9bW8
+ R5xQQh3RtQXBwiInxvvvHQHttqM1xhkpctKptrtYwZCXy0uzi1efs9xLUvBb/I9mUJ7YAhYEyEA
+ FJNyiylVNZKKh/4HuJodhk0Y982WuQteonL7+65ACbAc8MU65U/0K+jHN31PuZlIS3yjAj6Mf8T
+ DPRcI1tDXRwt543gp4Kps1UD+flLs1xbehko3KdWrP5/ZcC76GZlcn5yZ0dL5/Am3ZepsUKBE1U
+ SayQ6
+X-Developer-Key: i=bryan.odonoghue@linaro.org; a=openpgp;
+ fpr=E693FB2AABA36DE117AB6FB422713BB3A18DC83A
+
+Inspiron14 has a ov02e10 sensor on CSIPHY4. Enable the list of dependencies
+now.
+
+Signed-off-by: Bryan O'Donoghue <bryan.odonoghue@linaro.org>
+---
+ arch/arm64/boot/dts/qcom/x1-dell-thena.dtsi | 61 +++++++++++++++++++++++++++++
+ 1 file changed, 61 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/x1-dell-thena.dtsi b/arch/arm64/boot/dts/qcom/x1-dell-thena.dtsi
+index bf04a12b16bc9..e31f69fa43854 100644
+--- a/arch/arm64/boot/dts/qcom/x1-dell-thena.dtsi
++++ b/arch/arm64/boot/dts/qcom/x1-dell-thena.dtsi
+@@ -10,6 +10,7 @@
+ #include <dt-bindings/input/gpio-keys.h>
+ #include <dt-bindings/input/input.h>
+ #include <dt-bindings/leds/common.h>
++#include <dt-bindings/phy/phy.h>
+ #include <dt-bindings/regulator/qcom,rpmh-regulator.h>
+ 
+ #include "hamoa-pmics.dtsi"
+@@ -792,6 +793,66 @@ vreg_l3j_0p8: ldo3 {
+ 	};
+ };
+ 
++&camss {
++	status = "okay";
++
++	ports {
++		/*
++		 * port0 => csiphy0
++		 * port1 => csiphy1
++		 * port2 => csiphy2
++		 * port3 => csiphy4
++		 */
++		port@3 {
++			camss_csiphy4_inep0: endpoint@0 {
++				clock-lanes = <7>;
++				data-lanes = <0 1>;
++				remote-endpoint = <&ov02e10_ep>;
++			};
++		};
++	};
++};
++
++&cci1 {
++	status = "okay";
++};
++
++&cci1_i2c1 {
++	camera@10 {
++		compatible = "ovti,ov02e10";
++		reg = <0x10>;
++
++		reset-gpios = <&tlmm 237 GPIO_ACTIVE_LOW>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam_rgb_default>;
++
++		clocks = <&camcc CAM_CC_MCLK4_CLK>;
++		assigned-clocks = <&camcc CAM_CC_MCLK4_CLK>;
++		assigned-clock-rates = <19200000>;
++
++		orientation = <0>; /* front facing */
++
++		avdd-supply = <&vreg_l7b_2p8>;
++		dvdd-supply = <&vreg_l7b_2p8>;
++		dovdd-supply = <&vreg_cam_1p8>;
++
++		port {
++			ov02e10_ep: endpoint {
++				data-lanes = <1 2>;
++				link-frequencies = /bits/ 64 <360000000>;
++				remote-endpoint = <&camss_csiphy4_inep0>;
++			};
++		};
++	};
++};
++
++&csiphy4 {
++	vdda-0p9-supply = <&vreg_l2c_0p8>;
++	vdda-1p2-supply = <&vreg_l1c_1p2>;
++
++	status = "okay";
++};
++
+ &i2c0 {
+ 	clock-frequency = <400000>;
+ 

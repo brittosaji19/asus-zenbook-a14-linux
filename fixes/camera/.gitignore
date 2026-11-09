@@ -1,0 +1,23 @@
+# local scratch git tree (the changes are exported to kernel/*.patch) and build output
+kernel-src/tree/
+kernel-src/build-*/
+*.o
+*.ko.unsigned
+*.mod
+*.mod.c
+*.cmd
+.*.cmd
+Module.symvers
+modules.order
+.module-common.o
+__pycache__/
+# regenerable / junk downloads (patches/pw/*.mbox are the originals; lore = bot-check pages)
+patches/split/
+patches/lore/
+# generated DT files (dt/*.dtso is the source; overlay-module/camera_dtbo.h embeds the result)
+dt/*.pp.dtso
+dt/*.dtbo
+dt/merged-test.*
+# test logs (full kernel journals of this machine)
+install/*.log
+overlay-module/*.ko

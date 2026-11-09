@@ -1,0 +1,6 @@
+# Zenbook A14 front camera privacy LED: once the OV02C10 driver has bound (it registers the
+# "ov02c10-camera" LED trigger), drive the camera indicator LED from it. On while the sensor is
+# powered, i.e. while any application uses the camera.
+ACTION=="bind", SUBSYSTEM=="i2c", DRIVER=="ov02c10", RUN+="/bin/sh -c 'echo ov02c10-camera > /sys/class/leds/white:camera-indicator/trigger'"
+# ...and if the LED device appears after the sensor driver (boot order), attach it then.
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="white:camera-indicator", TEST=="/sys/module/ov02c10", ATTR{trigger}="ov02c10-camera"

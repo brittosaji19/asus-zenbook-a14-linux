@@ -1,0 +1,392 @@
+From patchwork Thu Oct 22 07:14:17 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Saikiran <bjsaikiran@gmail.com>
+X-Patchwork-Id: 14907110
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=74.125.82.42
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1792653280;
+	b=if8lz0w9A30i+r9YcrVNPZr+NSsznY4AyNWyHFsOUAzYG/9bk9/vuA9t+RmACUZkc3TW
+	 mLE4DjIpnYeBJfIbmygXuwhDY1HBbfsZNqvKRPGAXUf8BD9mCzZIhlpwkSqmVhz28ogUq
+	 EbHEskStJ7euaNX9hIqHu03rIfl4eEYI+atetUs9CS4aZ/sq8OT5xWvR+WL28/8r2ZfZH
+	 Gy+tc0JYq0iWsL0KoMrQMIhlhKX5YKegKt+DAglpGLFrRbpJuLvALwz8obSWo67jaVMNK
+	 +Tz2dG6KqUFYAKu+JTxXduQn9RfzC/kWsuWr4VxIK62F9lMPxJhF4vhaP4uMEaMJPvQ==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1792653280;
+	h=DMARC-Filter:Received:DKIM-Signature:X-Google-DKIM-Signature:
+	 X-Forwarded-Encrypted:X-Gm-Message-State:X-Gm-Gg:X-Received:Received:
+	 From:To:Cc:Subject:Date:Message-ID:X-Mailer:In-Reply-To:References:
+	 MIME-Version:Content-Transfer-Encoding;
+	bh=t8ltOwjxA6KeKnGObAuyhyG+hzNLbLDdGdsDrm0q03I=;
+	b=CFSNe2hIVlv+WR7gat68wYJdXfZshJAnEbRkzhMku+0Wt48G2CA6M9bljsJttWs9tIgB
+	 chTp+wrB60TBnUVU43AGjZcXf50G0tpuwJzG1/FJ+Q+jzR83Qd1d5O4ovG2m7znrB8Rey
+	 MrpIAzdG95Ytdm9hQ2KExRe7a4U2a6bpueHk+Ibzgym0nqyZ72VJaymG0JXhPD1Rm1RPh
+	 LkSs2Z1JUZXnjKN1V2CAOFmO4LNqT5Ms9VOuN1fJAU+OOlVJqD2ct2LBbev0NXAxzwmIj
+	 mHknnGTo9NsxxmTaMC8BoVE5M/GKsj1uxTWCP2fNiPyf+tbrzr2oMN4vSpTeATGi77g==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=gmail.com;
+	spf=pass smtp.mailfrom=gmail.com;
+	dkim=pass header.d=gmail.com header.i=@gmail.com header.a=rsa-sha256
+ header.s=20251104 header.b=CfGCSdab;
+	arc=none smtp.remote-ip=74.125.82.42
+Received: from mail-dl1-f42.google.com (mail-dl1-f42.google.com
+ [74.125.82.42])
+	(using TLSv1.3 with cipher TLS_AES_128_GCM_SHA256 (128/128 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 155E5606A31F
+	for <linux-arm-msm@vger.kernel.org>; Thu, 22 Oct 2026 07:14:39 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org 155E5606A31F
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=gmail.com
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=gmail.com
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key,
+ unprotected) header.d=gmail.com header.i=@gmail.com header.a=rsa-sha256
+ header.s=20251104 header.b=CfGCSdab
+Received: by mail-dl1-f42.google.com with SMTP id
+ a92af1059eb24-1438d9363fbso506245c88.0
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 22 Oct 2026 00:14:39 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=gmail.com; s=20251104; t=1792653279; x=1793258079;
+ darn=vger.kernel.org;
+        h=content-transfer-encoding:mime-version:references:in-reply-to
+         :message-id:date:subject:cc:to:from:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=t8ltOwjxA6KeKnGObAuyhyG+hzNLbLDdGdsDrm0q03I=;
+        b=CfGCSdab2SO2BZvAkr8SlDMq+axi7u/ywHZv15FNsOpdUqbJSQQFIzb6Tn6UrvewUd
+         rz4MziqbMsrTh1X6wZx8j/7+//73PcjF/+gMRaGxDo7V8pwDJ9+qUGvtlZQ6Py7wOrp2
+         Mh7GYYO7o8wk7HWI38hcCKn5vAY4Miu7HhBzf1/d3XwVdYxaDe9O0pIWE738ZabjktQF
+         yTmAINEJeOO/1H+LvfTVsUNkBOu9MltCB7XTTSvzZimNurGpwYl5m4MSDCtexlJtMBcY
+         5Cip6/qeuAiuvTgK97HF6bjIsBfhoafSw5RAOeKIg4KCSnaTjQL0OPQNKHr5NE1TxKO5
+         Rifw==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1792653279; x=1793258079;
+        h=content-transfer-encoding:mime-version:references:in-reply-to
+         :message-id:date:subject:cc:to:from:x-gm-gg:x-gm-message-state:from
+         :to:cc:subject:date:message-id:reply-to:content-type;
+        bh=t8ltOwjxA6KeKnGObAuyhyG+hzNLbLDdGdsDrm0q03I=;
+        b=xiIUMzA1gUW8wbYJ2H+2zfo9K2kA8qzoksjl+E90n2x9r2htTb5obQF2wPsfKjGR2v
+         BDeTWnJMmd2lE9+0J4g0oRVhhTVQgzclhXe1jAKshgaICDRqebic6GITO1aWExrpiMoe
+         qUB+a3o5T4YTrOlXE9aXjICYJjmweCbwLc7hG6dTe5aYkdV5ri6DWvLogVpuiyMXdnd5
+         dpD7CKoyjp+eO0BfYRWFyApy4diFertRgmGY1Bco49Wz7NNJlYund0LVdWdFBSf57rhC
+         7KETmsoqeKlMVuOXE0fXiBs/HooS7G/3uHq52UgOPKXSbxYaAmITf/bySANXfHT+kEAR
+         M5/g==
+X-Forwarded-Encrypted: i=1;
+ AKwUvBwbh5a8i4EzQ91yYGMo6jM5aOoxztHH1w1LazXYzuUK0oNdIrzzpRbX0HQpr1c3IdD1L9RPKxowodEQBzwV@vger.kernel.org
+X-Gm-Message-State: AFq9FYJnQMHUGlaTh1mQ2R9pf9A7q21WzFJMe1ZWz1zFkZ9RAmlgR7Bz
+	qRd9sgD6MasWvJ9wmc9WwrzkFFCONybxfjYTRk8bbJ78B+d9/rRHUMN5
+X-Gm-Gg: AYBFou2P045oZaPSkHFkjgEEk/8fmZwB+maWOBz/WE/T1D/MFD762PHrMP+kTBk0pxk
+	7y8669r7cAQ+fNmOjGYA1+XycBtRTKg6lbvYcbiKqGpjLAX7PMN7T060Nef7pPW0/hCAaHXoUCb
+	DmOnhkyomCnNZM5pdTb0SljAngsFFnYZjKse7+acjJLNyRzav9gKcIJoPGi0VQd3DIV2pwpxj2D
+	ICof2pHYpXV3HRoNlMAioOmp3ceDB3+Hh4+AapZyNzjZ7GykMm/FEjNNgfxmJFevTo17eUKqtFu
+	J9OW/TujPqYd8iik1KR6xQ+14Mx29KkLK1oqGBiUc1dnyToWURPbxgaAxR3nphlqwvBfClMLOjK
+	mJBNc+Bzp3hVmkyorh6Bn21ce8LKW3d52EEg081Un3W43V9ndLe6nTCBquAID2jHpE34vib403D
+	rDR5mW2P4UB48m9FSDI09/TgRFbeY8Bc0j0PicMTUC1Xzr7469G7Yet4r9xPo5iagRP8t7VWpkq
+	y0heL6fAl1McIhBC2PjAkK0XAv69wHFTZ+evtGRHZIF2r8fD0YE4A==
+X-Received: by 2002:a05:701b:42d3:10b0:15b:1959:15e0 with SMTP id
+ a92af1059eb24-192f2d2203dmr2161433c88.4.1792653279017;
+        Thu, 22 Oct 2026 00:14:39 -0700 (PDT)
+Received: from fedora-x1e ([210.89.35.119])
+        by smtp.gmail.com with ESMTPSA id
+ a92af1059eb24-1903bd6b7ccsm11112321c88.13.2026.10.22.00.14.34
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 22 Oct 2026 00:14:38 -0700 (PDT)
+From: Saikiran <bjsaikiran@gmail.com>
+To: loic.poulain@oss.qualcomm.com
+Cc: rfoss@kernel.org,
+	andi.shyti@kernel.org,
+	sakari.ailus@linux.intel.com,
+	hansg@kernel.org,
+	bod@kernel.org,
+	mchehab@kernel.org,
+	vladimir.zapolskiy@linaro.org,
+	jishnu.prakash@oss.qualcomm.com,
+	birk.skyum@pm.me,
+	linux-i2c@vger.kernel.org,
+	linux-arm-msm@vger.kernel.org,
+	linux-kernel@vger.kernel.org,
+	linux-media@vger.kernel.org
+Subject: [PATCH v1 1/2] i2c: qcom-cci: Select pinctrl states during runtime PM
+Date: Thu, 22 Oct 2026 12:44:17 +0530
+Message-ID: <20261022071418.26895-2-bjsaikiran@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261022071418.26895-1-bjsaikiran@gmail.com>
+References: <20261022071418.26895-1-bjsaikiran@gmail.com>
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+
+The CCI runtime PM callbacks only gate the controller clocks, leaving the
+bus pins in their default state while the controller is suspended. On the
+Lenovo Yoga Slim 7x, this can back-power the camera sensor through SDA and
+SCL after its supplies have been disabled, contributing to brownouts on
+subsequent power cycles.
+
+Select the sleep pinctrl state before disabling the clocks so that the
+configured pull-downs can take effect. Restore the default state before
+enabling the clocks on resume, and return to the sleep state if enabling
+the clocks fails.
+
+Tested-on: Lenovo Yoga Slim 7x (Snapdragon X Elite)
+Signed-off-by: Saikiran <bjsaikiran@gmail.com>
+---
+ drivers/i2c/busses/i2c-qcom-cci.c | 14 +++++++++++++-
+ 1 file changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/i2c/busses/i2c-qcom-cci.c b/drivers/i2c/busses/i2c-qcom-cci.c
+index 873e901a23d7..fba5f664eeaa 100644
+--- a/drivers/i2c/busses/i2c-qcom-cci.c
++++ b/drivers/i2c/busses/i2c-qcom-cci.c
+@@ -10,6 +10,7 @@
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
++#include <linux/pinctrl/consumer.h>
+ #include <linux/pm_runtime.h>
+ 
+ #define CCI_HW_VERSION				0x0
+@@ -474,6 +475,11 @@ static void cci_disable_clocks(struct cci *cci)
+ static int __maybe_unused cci_suspend_runtime(struct device *dev)
+ {
+ 	struct cci *cci = dev_get_drvdata(dev);
++	int ret;
++
++	ret = pinctrl_pm_select_sleep_state(dev);
++	if (ret)
++		return ret;
+ 
+ 	cci_disable_clocks(cci);
+ 	return 0;
+@@ -484,10 +490,16 @@ static int __maybe_unused cci_resume_runtime(struct device *dev)
+ 	struct cci *cci = dev_get_drvdata(dev);
+ 	int ret;
+ 
+-	ret = cci_enable_clocks(cci);
++	ret = pinctrl_pm_select_default_state(dev);
+ 	if (ret)
+ 		return ret;
+ 
++	ret = cci_enable_clocks(cci);
++	if (ret) {
++		pinctrl_pm_select_sleep_state(dev);
++		return ret;
++	}
++
+ 	cci_init(cci);
+ 	return 0;
+ }
+
+From patchwork Thu Oct 22 07:14:18 2026
+Content-Type: text/plain; charset="utf-8"
+MIME-Version: 1.0
+Content-Transfer-Encoding: 7bit
+X-Patchwork-Submitter: Saikiran <bjsaikiran@gmail.com>
+X-Patchwork-Id: 14907111
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=74.125.82.50
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1792653286;
+	b=44bXvS9jJ/5n671S2YTV3gm947ClxBUMRBAj2rPUzYjLH4Yuy2zwhkx9N+li231DDUth
+	 ry20uzUXGqM44UkGuGAkp4lOPV6zVqB6XW94Zt92tiXOqcUduSSRxvny8ALbxH+V3x8Mf
+	 bvXd4I/yd4msAuvdSAJ0FB6xe1HZNQXV+RvD9vAQcNFWsciQNCLGNIFoDPIouujMHmPH4
+	 uYaQnFL5WGEDdab9A3SWUbUEejKnhTAyDPvW1uH5sSSVw/+74jVLzUmUQpa195k+KbDFv
+	 yMVYmpvkr0YXSuBHFIlYP0fB5/BUjL8f1uWZ8LfRg3jks2zrNHbJzC1fyFdae+ASrog==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1792653286;
+	h=DMARC-Filter:Received:DKIM-Signature:X-Google-DKIM-Signature:
+	 X-Forwarded-Encrypted:X-Gm-Message-State:X-Gm-Gg:X-Received:Received:
+	 From:To:Cc:Subject:Date:Message-ID:X-Mailer:In-Reply-To:References:
+	 MIME-Version:Content-Transfer-Encoding;
+	bh=rbQd37yNdLoEoUUb1uI07DktRFDbgbFgP3dMH/u8vgc=;
+	b=PrsqY2wlDR10b1v9LPJeFEbn4HWcXqfkNkZKc+sEssTPp/D0TTcRDz68DXjwZE8PxOKM
+	 EQHGwNkxjhEqESuBBow1/bmy9uruFC6Orzh8Qqqa03DK3rt/M2VoRtp+oLhnx1Z8Fr2YA
+	 G31vKTFdUkqFOL3IB/PlhG9K6VtgaDNkXNnqC7WfyoyN2Ue2DKWIWcUYS8jVSDrtO/p5w
+	 HLFlbM/MpIGcT+MJql2Q4X2//yqRA5NCMmQj7tg+Z/zRChdUzD58NTLhsqxIxFN3zM8U2
+	 I8lhkh1KPo5czHWYBQv7OmJ7Yy/Gc0EQSlqL1WdBgfgq/n4pQK5AXzV8e1teHAIaziw==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dmarc=pass header.from=gmail.com;
+	spf=pass smtp.mailfrom=gmail.com;
+	dkim=pass header.d=gmail.com header.i=@gmail.com header.a=rsa-sha256
+ header.s=20251104 header.b=BFZUQwc0;
+	arc=none smtp.remote-ip=74.125.82.50
+Received: from mail-dl1-f50.google.com (mail-dl1-f50.google.com
+ [74.125.82.50])
+	(using TLSv1.3 with cipher TLS_AES_128_GCM_SHA256 (128/128 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1) server-digest
+ SHA256)
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 169B1606A322
+	for <linux-arm-msm@vger.kernel.org>; Thu, 22 Oct 2026 07:14:45 +0000 (UTC)
+DMARC-Filter: OpenDMARC Filter v1.4.2 smtp.subspace.kernel.org 169B1606A322
+Authentication-Results: smtp.subspace.kernel.org;
+ dmarc=pass (p=none dis=none) header.from=gmail.com
+Authentication-Results: smtp.subspace.kernel.org;
+ spf=pass smtp.mailfrom=gmail.com
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key,
+ unprotected) header.d=gmail.com header.i=@gmail.com header.a=rsa-sha256
+ header.s=20251104 header.b=BFZUQwc0
+Received: by mail-dl1-f50.google.com with SMTP id
+ a92af1059eb24-14fd9dafb0dso871843c88.0
+        for <linux-arm-msm@vger.kernel.org>;
+ Thu, 22 Oct 2026 00:14:45 -0700 (PDT)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=gmail.com; s=20251104; t=1792653285; x=1793258085;
+ darn=vger.kernel.org;
+        h=content-transfer-encoding:mime-version:references:in-reply-to
+         :message-id:date:subject:cc:to:from:from:to:cc:subject:date
+         :message-id:reply-to:content-type;
+        bh=rbQd37yNdLoEoUUb1uI07DktRFDbgbFgP3dMH/u8vgc=;
+        b=BFZUQwc0glnGG0PC89J6I5yzkEC2MR9OBVnxAlTWSNJ8PjQOGdEdTojkyZ000fkN7e
+         /dLlw/5WtvHT5jU1Yxb+WnqLDWSfzrof6bbJL5BZmrl46WtCGkJg1OKvHcF6eU990bAV
+         QkHS0G/s1TMlcc/SSQtVmAUmBSr7R0IzoGXCX5PvLjuokmEWSK3+cL7NJtu2hTzoBPQw
+         GG0wDpoO3cgyMe2DJJPE3vuBX0vjYr5isphipLLx2VirrFABjVhrX9oCuv1HUbrkPgMw
+         PJJ41YcltJaXXf0As8L62f7a0Q+dPDQjyiJoOoXy2zqV4PouQ59trMIUpagKBt8KDJSM
+         FKHg==
+X-Google-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+        d=1e100.net; s=20260707; t=1792653285; x=1793258085;
+        h=content-transfer-encoding:mime-version:references:in-reply-to
+         :message-id:date:subject:cc:to:from:x-gm-gg:x-gm-message-state:from
+         :to:cc:subject:date:message-id:reply-to:content-type;
+        bh=rbQd37yNdLoEoUUb1uI07DktRFDbgbFgP3dMH/u8vgc=;
+        b=wINjBbjEEBNfJYlx9TcokD/d42djbhdJR53lqCO5gw9FEZZiCV8i6PBn9TZUABeexr
+         xdRGulEyTJ5ahe7iK+D0YydzN1BnTaVLKBo45opyh2gbXYWlkXjz/ZF6XdDNoyZqYDTY
+         L97ng/xd+V6AmTNNrrvG661njm4NKtCiw9pArFKyf3FGthyG65XaSX9Vsgbt/9FN+Fhz
+         He7tM6CL/0KiopUgz4gNB5FrLGM3poxPLcdRppf2g/40K97LvV7SFYzaP7EIPDna1lFY
+         pij/1HHO38F03F/3Lr0zzZIxLEPRWK7XxZYWRzvIOHTyBHDvnrv6nrBEpSfQ0MVy7pQR
+         anfA==
+X-Forwarded-Encrypted: i=1;
+ AKwUvBx+DsrbZsRpUiZGASk8H6LDkAFgdU9YPGamVD9dLOrSxECtZbtznMeYqcGh8ay2V6m+TFN/ynNROEFc+y5g@vger.kernel.org
+X-Gm-Message-State: AFq9FYJlH7X5v+pxCoYQGuCIcFYAlJrNj3PWUUyy1Iy48cpQPBDh1MpS
+	JefNQkOAIj/cm99PQFdraht/dFNBsjMZIlIpuUFNTYhyAWKok74afOMTkiEH1TshjNA=
+X-Gm-Gg: AYBFou3ZJg/vMSV3zqtb3RLuSgdtur/QXUFwFLxh/ydT/bVnRwNctXEOp3k0NyJpWw4
+	8rIAqyFSt9gwiSBbvp7zkM4iqNBbNCnx3OZCuzXFV41QpNIXeD5ZHE5hze3VtfVJL0XjXjFJn0+
+	mR1yBvlIpRxpubDiXIjhfZq/0e+m3la5CVxk5kUUHafaxcNpC0W3BbouKWSizENgw7rIjuBhbwa
+	hKiM2nbsT/R6VLiW9lzkhLbHRa2wvYFcoA0d2MT7N0MFvEyXvtrVIrstvF3I+Mas66flnPFRxjF
+	QuiHKZk7gjeAXKbgna3wIRAEZdjF/p0y9khgWItPRcAfIkVDlWN/cUkoFRU5XiJ2I7Mm6IX9RGv
+	tw67fkoh8AAIEboxvuTsapgaaCGYNYNTtwVuhJk/LqnB3LxdV76hb8sm6aiwKNP9L39pY6/gqwD
+	rtH9pAZXazd9Gb9IB1+60IIXaYkwcOyZjii+QcU32fgk6mM1NiBqgZ8fTtrZDGR51KvfmtVuzwZ
+	3OuI43QQQEqos6SYUxCb269IGgVcGnmRXZqg7POp+1hV9A4MnrvIyknYv9eqIbheOJoziSXdHc=
+X-Received: by 2002:a05:7022:c43:b0:194:3a84:e67a with SMTP id
+ a92af1059eb24-1943a84eaabmr325046c88.41.1792653285121;
+        Thu, 22 Oct 2026 00:14:45 -0700 (PDT)
+Received: from fedora-x1e ([210.89.35.119])
+        by smtp.gmail.com with ESMTPSA id
+ a92af1059eb24-1903bd6b7ccsm11112321c88.13.2026.10.22.00.14.39
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 22 Oct 2026 00:14:44 -0700 (PDT)
+From: Saikiran <bjsaikiran@gmail.com>
+To: loic.poulain@oss.qualcomm.com
+Cc: rfoss@kernel.org,
+	andi.shyti@kernel.org,
+	sakari.ailus@linux.intel.com,
+	hansg@kernel.org,
+	bod@kernel.org,
+	mchehab@kernel.org,
+	vladimir.zapolskiy@linaro.org,
+	jishnu.prakash@oss.qualcomm.com,
+	birk.skyum@pm.me,
+	linux-i2c@vger.kernel.org,
+	linux-arm-msm@vger.kernel.org,
+	linux-kernel@vger.kernel.org,
+	linux-media@vger.kernel.org
+Subject: [PATCH v1 2/2] media: ov02c10: Fix sensor power sequencing
+Date: Thu, 22 Oct 2026 12:44:18 +0530
+Message-ID: <20261022071418.26895-3-bjsaikiran@gmail.com>
+X-Mailer: git-send-email 2.56.0
+In-Reply-To: <20261022071418.26895-1-bjsaikiran@gmail.com>
+References: <20261022071418.26895-1-bjsaikiran@gmail.com>
+X-Mailing-List: linux-arm-msm@vger.kernel.org
+List-Id: <linux-arm-msm.vger.kernel.org>
+List-Post: <mailto:linux-arm-msm@vger.kernel.org>
+List-Help: <mailto:linux-arm-msm+help@vger.kernel.org>
+List-Subscribe: <mailto:linux-arm-msm+subscribe@vger.kernel.org>
+List-Unsubscribe: <mailto:linux-arm-msm+unsubscribe@vger.kernel.org>
+List-Owner: <mailto:linux-arm-msm+owner@vger.kernel.org>
+Precedence: list
+MIME-Version: 1.0
+
+The OV02C10 driver enables MCLK before the sensor supplies and disables it
+after the supplies. This can back-power the sensor through MCLK while its
+supplies are off and contributes to camera brownouts on the Lenovo Yoga
+Slim 7x.
+
+Follow the power sequence used by the firmware on this platform: enable the
+supplies before MCLK and disable MCLK before the supplies. Hold reset for
+at least 1 ms before disabling MCLK on power-off, and wait at least 10 ms
+after releasing reset on power-on to allow the sensor to start up.
+
+Update the power-on error path to disable the supplies if enabling MCLK
+fails.
+
+Tested-on: Lenovo Yoga Slim 7x (Snapdragon X Elite)
+Signed-off-by: Saikiran <bjsaikiran@gmail.com>
+Reviewed-by: Loic Poulain <loic.poulain@oss.qualcomm.com>
+---
+ drivers/media/i2c/ov02c10.c | 20 +++++++++++---------
+ 1 file changed, 11 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/media/i2c/ov02c10.c b/drivers/media/i2c/ov02c10.c
+index 221cb93126ec..42aa43ea0a22 100644
+--- a/drivers/media/i2c/ov02c10.c
++++ b/drivers/media/i2c/ov02c10.c
+@@ -661,12 +661,13 @@ static int ov02c10_power_off(struct device *dev)
+ 	struct ov02c10 *ov02c10 = to_ov02c10(sd);
+ 
+ 	gpiod_set_value_cansleep(ov02c10->reset, 1);
++	usleep_range(1000, 1100);
++
++	clk_disable_unprepare(ov02c10->img_clk);
+ 
+ 	regulator_bulk_disable(ARRAY_SIZE(ov02c10_supply_names),
+ 			       ov02c10->supplies);
+ 
+-	clk_disable_unprepare(ov02c10->img_clk);
+-
+ 	return 0;
+ }
+ 
+@@ -682,23 +683,24 @@ static int ov02c10_power_on(struct device *dev)
+ 		usleep_range(5000, 6000);
+ 	}
+ 
+-	ret = clk_prepare_enable(ov02c10->img_clk);
++	ret = regulator_bulk_enable(ARRAY_SIZE(ov02c10_supply_names),
++				    ov02c10->supplies);
+ 	if (ret < 0) {
+-		dev_err(dev, "failed to enable imaging clock: %d", ret);
++		dev_err(dev, "failed to enable regulators: %d", ret);
+ 		return ret;
+ 	}
+ 
+-	ret = regulator_bulk_enable(ARRAY_SIZE(ov02c10_supply_names),
+-				    ov02c10->supplies);
++	ret = clk_prepare_enable(ov02c10->img_clk);
+ 	if (ret < 0) {
+-		dev_err(dev, "failed to enable regulators: %d", ret);
+-		clk_disable_unprepare(ov02c10->img_clk);
++		dev_err(dev, "failed to enable imaging clock: %d", ret);
++		regulator_bulk_disable(ARRAY_SIZE(ov02c10_supply_names),
++				       ov02c10->supplies);
+ 		return ret;
+ 	}
+ 
+ 	if (ov02c10->reset) {
+ 		gpiod_set_value_cansleep(ov02c10->reset, 0);
+-		usleep_range(5000, 5500);
++		usleep_range(10000, 11000);
+ 	}
+ 
+ 	return 0;

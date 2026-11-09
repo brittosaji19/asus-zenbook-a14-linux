@@ -1,0 +1,8 @@
+b3e78608e8591ec59b9ed4c94bcd65e3d638352cdfe29337fb86a6248c8a0d5e  ./90-zenbook-a14-camera-led.rules
+26c1e8ef283e511ec6910490ee2054f88ce65201607e8556066e4d26ebaa3f47  ./camera-disable.sh
+81cc952e02f60250adcbc81c06676794bf938ab4c052c50cbe68878d602fd2a5  ./camera-enable.sh
+f5dbbf6a6b8fad686267775b3b26540e2ee1885f5f902d46f03c6b33c797f01f  ./camera-test.sh
+ac1426e76dd996c690770bff3f7694770de284079f6ddd387ccdca610f308f90  ./modules/i2c-qcom-cci.ko
+0304d1f55c3d87458dfc24787c573a67cfaa79deae8caf5b0fdf01116c223ea5  ./modules/ov02c10.ko
+70755870dfa3c7d154d626581f8574ba0ddfeb2bcff4445cd53b840f6c0e6d28  ./modules/qcom-camss.ko
+512323e1ac7665cfab23c529262e59c90db243b451f3b603bb157fabee2fca45  ./modules/zenbook_cam_overlay.ko
