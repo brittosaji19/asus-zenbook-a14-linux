@@ -1,19 +1,24 @@
 # Zenbook A14 (UX3407QA) DSP speaker protection — work in progress
 
 A port of [x1e-speakers](https://github.com/justririll/x1e-speakers) (an experimental project for the
-Vivobook S15) to the ASUS Zenbook A14 UX3407QA (X1P42100), running Fedora 44 kernel
-`7.3.3-200.fc44.aarch64` (developed and calibrated on `7.2.15-200.fc44.aarch64`). It uses the
+Vivobook S15) to the ASUS Zenbook A14 UX3407QA (X1P42100), running Fedora 45 kernel
+`7.3.3-300.fc45.aarch64` (developed and calibrated on `7.2.15-200.fc44.aarch64`). It uses the
 **Zenbook's own** speaker calibration, taken from the Windows driver's `acdb_cal.acdb`, which ships
 in the `qcacsp_crd8380` 1.0.4516.4000 package and binds to `SUBSYS_12A41043`.
 
 **Status (2026-11-10): DONE. production-cal80 is live (80 C target, calibrated). The thermal test PASSED. The ceiling is lifted
 with calibrated protection.**
 
-**2026-11-16: rebuilt for 7.3.3.** The modules are built and checked offline (see "What was
-verified"), but they have not been booted on 7.3.3 yet. After `sudo install/install.sh` and a
-reboot, repeat the Stage A1 log checks and `scripts/vi_check.py` before trusting the lifted
-ceiling. The calibration and thermal results below are from 7.2.15. The topology and calibration
-don't depend on the kernel and are unchanged.
+**2026-11-16: rebuilt for 7.3.3-200.fc44.** In four boots on that kernel, the kernel log showed
+the overlay applied, the SP topology loaded and "speaker protection active: PA limit lifted, WSA
+digital volume limited to 0 dB".
+
+**2026-11-17: rebuilt for 7.3.3-300.fc45 (Fedora 45).** It is the same upstream 7.3.3 and the same
+14 patches, rebuilt against the fc45 kernel headers. It is checked offline (see "What was
+verified") but has not been booted on fc45 yet. After `sudo install/install.sh` and a reboot,
+repeat the Stage A1 log checks and `scripts/vi_check.py` before trusting the lifted ceiling. The
+calibration and thermal results below are from 7.2.15. The topology and calibration don't depend
+on the kernel and are unchanged.
 
 ## Results on this unit
 - The V/I feedback is real: corr 0.98, and repeatable to 0.05%.
@@ -47,6 +52,12 @@ don't depend on the kernel and are unchanged.
   `.init.text` and `.exit.text` identical to Fedora's 7.3.3 `snd-soc-wsa884x`, `snd-q6apm`,
   `q6apm-dai` and `snd-soc-x1e80100`. `.rodata` differs only in the `slab.h` path string. Same GCC
   16.2.1 as Fedora's build. No MODVERSIONS (all CRCs are 0).
+- Modules (7.3.3-300.fc45): the fc45 kernel is the same upstream 7.3.3, and its config matches fc44
+  apart from the binutils/rustc versions and the build salt. A vanilla build against the fc45
+  headers matches Fedora's fc45 modules in the same way: only the `slab.h`/`ucopysize.h` path
+  strings differ. The patched fc45 builds (Stage A, Stage B, overlay) have code identical to the
+  fc44 builds that were booted. Only the kernel-dir path strings and vermagic differ. All 14
+  patches apply unchanged.
 - Patches (7.2): 8 of 10 applied cleanly. 0006 and 0007 were rebased by hand for 7.2. Builds have zero
   warnings at W=1.
 - Patches (7.3.3): 0001-0008, 0011 and 0013 apply unchanged. Three were rebased by hand:
@@ -72,7 +83,8 @@ don't depend on the kernel and are unchanged.
   `soundwire_qcom` / `snd_soc_x1e80100`) applies the V/I overlay to the live tree at boot. It is all
   or nothing: it does nothing if the SoundWire master or the card is already bound. The installer
   pins the live stock values the overlay replaces. The overlay diff (fdtoverlay on the matching DTB)
-  changes only the intended audio properties. On 7.3.3 the live tree passes every installer check
+  changes only the intended audio properties. The fc45 `x1p42100-asus-zenbook-a14.dtb` is
+  byte-identical to the fc44 one, and the live fc45 tree passes the same checks. On 7.3.3 the live tree passes every installer check
   (same phandles). The embedded `wsa_vi_dtbo.h` is byte-identical to `dtc -@` output, and
   fdtoverlay on the 7.3.3 `x1p42100-asus-zenbook-a14.dtb` changes only the same audio properties.
 
@@ -113,7 +125,10 @@ running kernel.
 
 To rebuild for a new kernel:
 1. Fetch the new tag's `sound/soc/qcom/`, `sound/soc/codecs/wsa884x.c` and
-   `include/uapi/sound/snd_ar_tokens.h`. A sparse shallow clone of the stable tree is enough.
+   `include/uapi/sound/snd_ar_tokens.h`. A sparse shallow clone of the stable tree is enough. If
+   the clone stalls, fetch only the 13 files the build uses from
+   `https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/<path>?h=<tag>` and check
+   each with `git hash-object` against the pre-image blob in the patches' `index` lines.
 2. Apply the patches with `git am kernel/*.patch`.
 3. Build `snd-soc-wsa884x`, `snd-q6apm` (`q6apm.o audioreach.o topology.o`), `q6apm-dai` and
    `snd-soc-x1e80100` out of tree:
@@ -132,8 +147,9 @@ Stage B first: `sudo install/stageB/stageB-disable.sh` (it restores the ceiling 
 limiter setup), then optionally the full uninstall:
 `sudo /usr/local/lib/zenbook-sp/uninstall.sh` (or `install/uninstall.sh`), then reboot. It removes the
 modules from every kernel they were added to. Nothing in /boot is changed. If audio breaks badly on
-7.3.3, boot 7.2.15 from GRUB: it keeps its own tested modules. 7.2.14 never had any and runs stock
-audio.
+7.3.3-300.fc45, boot 7.3.3-200.fc44 or 7.2.15 from GRUB. Each keeps its own modules, which have
+already been booted with protection active. Each kernel's bundle is in git history (787d8ca for
+7.3.3-200.fc44, d341d48 for 7.2.15).
 
 ## Layout
 - `install/`: the bundle (5 modules incl. the overlay module, softdep conf, 3 topologies, service,

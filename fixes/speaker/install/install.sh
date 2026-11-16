@@ -19,7 +19,7 @@
 # Everything is checked before anything is changed. Undo: sudo ./uninstall.sh
 set -eu
 
-KVER=7.3.3-200.fc44.aarch64
+KVER=7.3.3-300.fc45.aarch64
 HERE=$(cd "$(dirname "$0")" && pwd)
 PREFIX=/usr/local/lib/zenbook-sp
 STATE=/var/lib/zenbook-sp
