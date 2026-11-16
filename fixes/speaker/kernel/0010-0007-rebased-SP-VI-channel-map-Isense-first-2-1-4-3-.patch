@@ -1,20 +1,20 @@
-From 559d1d7833fec8558bd506754252926b86795368 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: port <port@local>
 Date: Mon, 9 Nov 2026 23:27:25 +0530
-Subject: [PATCH 10/13] 0007 rebased: SP VI channel map Isense first [2,1,4,3]
- (7.2 loop form)
+Subject: [PATCH 10/14] 0007 rebased: SP VI channel map Isense first [2,1,4,3]
+ (7.3 logical-map loop form)
 
 ---
  sound/soc/qcom/qdsp6/audioreach.c | 12 +++++++-----
  1 file changed, 7 insertions(+), 5 deletions(-)
 
 diff --git a/sound/soc/qcom/qdsp6/audioreach.c b/sound/soc/qcom/qdsp6/audioreach.c
-index 066abd4..57d3d2e 100644
+index 023c7b4..75fc909 100644
 --- a/sound/soc/qcom/qdsp6/audioreach.c
 +++ b/sound/soc/qcom/qdsp6/audioreach.c
-@@ -1393,12 +1393,14 @@ static int audioreach_speaker_protection_vi(struct q6apm_graph *graph,
- 	cm_cfg->cfg.num_channels = num_channels * 2;
- 	for (i = 0; i < num_channels; i++) {
+@@ -1507,12 +1507,14 @@ static int audioreach_speaker_protection_vi(struct q6apm_graph *graph,
+ 		if (!mcfg->channel_map[i])
+ 			continue;
  		/*
 -		 * Map speakers into Vsense and then Isense of each channel.
 -		 * E.g. for PCM_CHANNEL_FL and PCM_CHANNEL_FR to:
@@ -25,13 +25,13 @@ index 066abd4..57d3d2e 100644
 +		 * Vsense of each speaker, e.g. for PCM_CHANNEL_FL and
 +		 * PCM_CHANNEL_FR: [2, 1, 4, 3]
  		 */
--		cm_cfg->cfg.channel_mapping[2 * i] = (mcfg->channel_map[i] - 1) * 2 + 1;
--		cm_cfg->cfg.channel_mapping[2 * i + 1] = (mcfg->channel_map[i] - 1) * 2 + 2;
-+		cm_cfg->cfg.channel_mapping[2 * i] = (mcfg->channel_map[i] - 1) * 2 + 2;
-+		cm_cfg->cfg.channel_mapping[2 * i + 1] = (mcfg->channel_map[i] - 1) * 2 + 1;
- 	}
+-		cm_cfg->cfg.channel_mapping[2 * j] = (mcfg->channel_map[i] - 1) * 2 + 1;
+-		cm_cfg->cfg.channel_mapping[2 * j + 1] = (mcfg->channel_map[i] - 1) * 2 + 2;
++		cm_cfg->cfg.channel_mapping[2 * j] = (mcfg->channel_map[i] - 1) * 2 + 2;
++		cm_cfg->cfg.channel_mapping[2 * j + 1] = (mcfg->channel_map[i] - 1) * 2 + 1;
  
- 	p += cm_sz;
+ 		++j;
+ 	}
 -- 
 2.56.0
 

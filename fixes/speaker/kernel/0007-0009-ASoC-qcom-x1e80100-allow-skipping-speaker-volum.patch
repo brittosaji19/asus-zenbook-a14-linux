@@ -1,7 +1,7 @@
-From 81043829e109bb511a56aaa34c7d871a45221f73 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: port <port@local>
 Date: Mon, 9 Nov 2026 23:26:23 +0530
-Subject: [PATCH 07/13] 
+Subject: [PATCH 07/14] 
  0009-ASoC-qcom-x1e80100-allow-skipping-speaker-volume-lim.patch
 
 ---

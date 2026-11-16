@@ -1,8 +1,8 @@
-From eb72ae90ccf2dcd7dc965ab0f38f6a90c2da5259 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: port <port@local>
 Date: Mon, 9 Nov 2026 23:27:12 +0530
-Subject: [PATCH 09/13] 0006 rebased: module control links (tokens 277-280
- placed after 261 for 7.2)
+Subject: [PATCH 09/14] 0006 rebased: module control links (tokens 277-280
+ placed after 276 for 7.3)
 
 ---
  include/uapi/sound/snd_ar_tokens.h |  5 ++++
@@ -12,26 +12,26 @@ Subject: [PATCH 09/13] 0006 rebased: module control links (tokens 277-280
  4 files changed, 102 insertions(+), 2 deletions(-)
 
 diff --git a/include/uapi/sound/snd_ar_tokens.h b/include/uapi/sound/snd_ar_tokens.h
-index 6b8102e..7c53743 100644
+index cf8ab6b..7bc95c4 100644
 --- a/include/uapi/sound/snd_ar_tokens.h
 +++ b/include/uapi/sound/snd_ar_tokens.h
-@@ -239,6 +239,11 @@ enum ar_event_types {
- #define AR_TKN_U32_MODULE_LOG_CODE		259
- #define AR_TKN_U32_MODULE_LOG_TAP_POINT_ID	260
- #define AR_TKN_U32_MODULE_LOG_MODE		261
+@@ -309,6 +309,11 @@ enum ar_event_types {
+ #define AR_TKN_U16_MODULE_BIT_CLK_TYPE		274
+ #define AR_TKN_U8_MODULE_INV_INT_BIT_CLK	275
+ #define AR_TKN_U8_MODULE_INV_EXT_BIT_CLK	276
 +/* Control link from this module's control port to a peer module (may be in another graph) */
 +#define AR_TKN_U32_MODULE_CTRL_PORT_ID		277
 +#define AR_TKN_U32_MODULE_CTRL_PEER_IID		278
 +#define AR_TKN_U32_MODULE_CTRL_PEER_PORT_ID	279
 +#define AR_TKN_U32_MODULE_CTRL_INTENT_ID	280
  
- #define SND_SOC_AR_TPLG_MODULE_CFG_TYPE 0x01001006
- struct audioreach_module_priv_data {
+ #define AR_AUDIO_IF_SYNC_SRC_EXTERNAL		0
+ #define AR_AUDIO_IF_SYNC_SRC_INTERNAL		1
 diff --git a/sound/soc/qcom/qdsp6/audioreach.c b/sound/soc/qcom/qdsp6/audioreach.c
-index dd95cf8..066abd4 100644
+index 506e48a..023c7b4 100644
 --- a/sound/soc/qcom/qdsp6/audioreach.c
 +++ b/sound/soc/qcom/qdsp6/audioreach.c
-@@ -468,7 +468,9 @@ static void audioreach_populate_graph(struct q6apm *apm,
+@@ -482,7 +482,9 @@ static void audioreach_populate_graph(struct q6apm *apm,
  void *audioreach_alloc_graph_pkt(struct q6apm *apm,
  				 const struct audioreach_graph_info *info)
  {
@@ -42,7 +42,7 @@ index dd95cf8..066abd4 100644
  	struct apm_module_param_data  *param_data;
  	struct apm_container_params *cont_params;
  	struct audioreach_container *container;
-@@ -505,6 +507,8 @@ void *audioreach_alloc_graph_pkt(struct q6apm *apm,
+@@ -519,6 +521,8 @@ void *audioreach_alloc_graph_pkt(struct q6apm *apm,
  
  			list_for_each_entry(module, &container->modules_list, node) {
  				num_connections += module->num_connections;
@@ -51,7 +51,7 @@ index dd95cf8..066abd4 100644
  			}
  		}
  	}
-@@ -518,7 +522,10 @@ void *audioreach_alloc_graph_pkt(struct q6apm *apm,
+@@ -532,7 +536,10 @@ void *audioreach_alloc_graph_pkt(struct q6apm *apm,
  	mp_sz = APM_MOD_PROP_PSIZE(mprop, num_modules);
  	mc_sz =	APM_MOD_CONN_PSIZE(mcon, num_connections);
  
@@ -63,7 +63,7 @@ index dd95cf8..066abd4 100644
  	pkt = audioreach_alloc_apm_cmd_pkt(payload_size, APM_CMD_GRAPH_OPEN, 0);
  	if (IS_ERR(pkt))
  		return pkt;
-@@ -570,6 +577,42 @@ void *audioreach_alloc_graph_pkt(struct q6apm *apm,
+@@ -584,6 +591,42 @@ void *audioreach_alloc_graph_pkt(struct q6apm *apm,
  	params.mod_conn_list_data->num_connections = num_connections;
  	p += mc_sz;
  
@@ -107,10 +107,10 @@ index dd95cf8..066abd4 100644
  
  	return pkt;
 diff --git a/sound/soc/qcom/qdsp6/audioreach.h b/sound/soc/qcom/qdsp6/audioreach.h
-index 62a2fd7..0830c70 100644
+index 35541b2..44a97aa 100644
 --- a/sound/soc/qcom/qdsp6/audioreach.h
 +++ b/sound/soc/qcom/qdsp6/audioreach.h
-@@ -158,6 +158,11 @@ struct apm_module_prop_cfg {
+@@ -160,6 +160,11 @@ struct apm_module_prop_cfg {
  
  #define APM_PARAM_ID_MODULE_CONN		0x08001004
  
@@ -122,7 +122,7 @@ index 62a2fd7..0830c70 100644
  struct apm_param_id_module_conn {
  	uint32_t num_connections;
  } __packed;
-@@ -426,6 +431,30 @@ struct apm_module_param_data  {
+@@ -428,6 +433,30 @@ struct apm_module_param_data  {
  
  #define APM_MODULE_PARAM_DATA_SIZE	sizeof(struct apm_module_param_data)
  
@@ -153,7 +153,7 @@ index 62a2fd7..0830c70 100644
  struct apm_module_param_shared_data  {
  	uint32_t param_id;
  	uint32_t param_size;
-@@ -883,6 +912,12 @@ struct audioreach_module {
+@@ -970,6 +999,12 @@ struct audioreach_module {
  	/* GAIN/Vol Control Module */
  	uint16_t gain;
  
@@ -167,7 +167,7 @@ index 62a2fd7..0830c70 100644
  	uint32_t log_code;
  	uint32_t log_tap_point_id;
 diff --git a/sound/soc/qcom/qdsp6/topology.c b/sound/soc/qcom/qdsp6/topology.c
-index df2dc5f..32c805c 100644
+index 8ece334..d16491d 100644
 --- a/sound/soc/qcom/qdsp6/topology.c
 +++ b/sound/soc/qcom/qdsp6/topology.c
 @@ -448,6 +448,7 @@ static struct audioreach_module *audioreach_parse_common_tokens(struct q6apm *ap

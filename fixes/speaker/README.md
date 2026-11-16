@@ -2,12 +2,18 @@
 
 A port of [x1e-speakers](https://github.com/justririll/x1e-speakers) (an experimental project for the
 Vivobook S15) to the ASUS Zenbook A14 UX3407QA (X1P42100), running Fedora 44 kernel
-`7.2.15-200.fc44.aarch64`. It uses the **Zenbook's own** speaker calibration, taken from the Windows
-driver's `acdb_cal.acdb`, which ships in the `qcacsp_crd8380` 1.0.4516.4000 package and binds to
-`SUBSYS_12A41043`.
+`7.3.3-200.fc44.aarch64` (developed and calibrated on `7.2.15-200.fc44.aarch64`). It uses the
+**Zenbook's own** speaker calibration, taken from the Windows driver's `acdb_cal.acdb`, which ships
+in the `qcacsp_crd8380` 1.0.4516.4000 package and binds to `SUBSYS_12A41043`.
 
 **Status (2026-11-10): DONE. production-cal80 is live (80 C target, calibrated). The thermal test PASSED. The ceiling is lifted
 with calibrated protection.**
+
+**2026-11-16: rebuilt for 7.3.3.** The modules are built and checked offline (see "What was
+verified"), but they have not been booted on 7.3.3 yet. After `sudo install/install.sh` and a
+reboot, repeat the Stage A1 log checks and `scripts/vi_check.py` before trusting the lifted
+ceiling. The calibration and thermal results below are from 7.2.15. The topology and calibration
+don't depend on the kernel and are unchanged.
 
 ## Results on this unit
 - The V/I feedback is real: corr 0.98, and repeatable to 0.05%.
@@ -35,10 +41,29 @@ with calibrated protection.**
 | 1/alpha | 289 | — |
 
 ## What was verified
-- Modules: a vanilla build from Fedora's own SRPM (rpm digests OK, Fedora's patch doesn't touch sound/)
-  has code identical to the installed modules. The only differences are path strings.
-- Patches: 8 of 10 applied cleanly. 0006 and 0007 were rebased by hand for 7.2. Builds have zero
+- Modules (7.2.15): a vanilla build from Fedora's own SRPM (rpm digests OK, Fedora's patch doesn't
+  touch sound/) has code identical to the installed modules. The only differences are path strings.
+- Modules (7.3.3): a vanilla build from kernel.org stable `v7.3.3` (d50d994bf) has `.text`, `.data`,
+  `.init.text` and `.exit.text` identical to Fedora's 7.3.3 `snd-soc-wsa884x`, `snd-q6apm`,
+  `q6apm-dai` and `snd-soc-x1e80100`. `.rodata` differs only in the `slab.h` path string. Same GCC
+  16.2.1 as Fedora's build. No MODVERSIONS (all CRCs are 0).
+- Patches (7.2): 8 of 10 applied cleanly. 0006 and 0007 were rebased by hand for 7.2. Builds have zero
   warnings at W=1.
+- Patches (7.3.3): 0001-0008, 0011 and 0013 apply unchanged. Three were rebased by hand:
+  - 0009: 7.3 adds tokens 262-276 (TDM/audio-if), so tokens 277-280 now come after 276. The values
+    are unchanged.
+  - 0010: 7.3 rewrote the V/I channel map loop as a physical-to-logical map. The Isense-first swap is
+    applied to the new loop.
+  - 0012: 7.3 made `fw` a `__free(firmware)` variable in `audioreach_tplg_init`.
+
+  0014 is new: the Stage B 0 dB WSA digital volume cap. It used to exist only in the Stage B binary.
+  Builds have zero warnings at W=1.
+- 7.3 upstream changes checked against the patches:
+  - Codec DMA `active_channels_mask` and the SP V/I map are now derived from a physical
+    `channel_map`. Every WSA path here uses a contiguous map (RX FL/FR, V/I 2ch S32_LE), so the
+    mask (0b11) and the V/I map [2,1,4,3] are the same as on 7.2.15.
+  - The stock modules that import `snd-q6apm` (`q6apm-lpass-dais`, `q6prm`) don't use any struct
+    the patches change. `struct q6apm` only gains trailing fields.
 - Topology: rebuilding the stock T14s m4 gives a file byte-identical to what the laptop loads. The SP
   topology is the same size and layout as the reference's, differing only in the calibration blobs.
   R0/T0 decoded from the binary: 8.016 / 7.981 Ω.
@@ -47,7 +72,9 @@ with calibrated protection.**
   `soundwire_qcom` / `snd_soc_x1e80100`) applies the V/I overlay to the live tree at boot. It is all
   or nothing: it does nothing if the SoundWire master or the card is already bound. The installer
   pins the live stock values the overlay replaces. The overlay diff (fdtoverlay on the matching DTB)
-  changes only the intended audio properties.
+  changes only the intended audio properties. On 7.3.3 the live tree passes every installer check
+  (same phandles). The embedded `wsa_vi_dtbo.h` is byte-identical to `dtc -@` output, and
+  fdtoverlay on the 7.3.3 `x1p42100-asus-zenbook-a14.dtb` changes only the same audio properties.
 
 ## Safety interlocks added (beyond the reference)
 1. The patched `snd-q6apm` loads `X1E80100-ASUS-Zenbook-A14-sp-tplg.bin`. Stock kernels never see the
@@ -59,7 +86,8 @@ with calibrated protection.**
 4. The service exits cleanly (it never mutes) on stock modules, a stock DTB, or without the SP topology.
 5. The debugfs raw param interface is GET-only (SET removed).
    The runtime overlay module refuses to apply late, so a half-changed tree is never possible.
-6. Everything is per-kernel-version. A kernel update returns to stock audio, with the caps in place.
+6. Everything is per-kernel-version. A kernel update returns to stock audio, with the caps in place
+   (the stock modules ignore the modprobe options as "unknown parameter").
 
 ## Plan
 - **Stage A1** `sudo install/install.sh ftm`, then reboot. Factory test mode: the DSP measures coil R.
@@ -75,6 +103,25 @@ with calibrated protection.**
   test topology first at LOW volume (~20 dB louder per slider step), then `production`. Also remove or
   zero the WirePlumber +6 dB DSP (`~/.config/wireplumber/wireplumber.conf.d/60-zenbook-a14-speaker-dsp.conf`).
 
+## Kernel update (already installed)
+Boot the new kernel (it runs stock audio with the caps), then run `sudo install/install.sh` with
+**no variant**, then reboot. Because the setup is already installed, the script only adds this
+bundle's modules for the running kernel. If Stage B is enabled, it also adds the Stage B machine
+driver with the 0 dB cap. The topology variant, the service, the modprobe options and the PipeWire
+setup are kept. Older kernels keep their own modules. The bundle must have been built for the
+running kernel.
+
+To rebuild for a new kernel:
+1. Fetch the new tag's `sound/soc/qcom/`, `sound/soc/codecs/wsa884x.c` and
+   `include/uapi/sound/snd_ar_tokens.h`. A sparse shallow clone of the stable tree is enough.
+2. Apply the patches with `git am kernel/*.patch`.
+3. Build `snd-soc-wsa884x`, `snd-q6apm` (`q6apm.o audioreach.o topology.o`), `q6apm-dai` and
+   `snd-soc-x1e80100` out of tree:
+   `make -C /usr/src/kernels/<kver> M=<dir> W=1 modules`.
+   Build Stage A from 0001-0013, Stage B's `snd-soc-x1e80100` from 0001-0014, and `overlay-module/`.
+4. Build the same tag unpatched and compare its code sections with the Fedora modules.
+5. Bump `KVER` in `install.sh` and `stageB-enable.sh`, then regenerate both `SHA256SUMS` files.
+
 ## Cloning
 `topology/third_party/audioreach-topology` is a git submodule pinned at d6bb205 (`build-tplg.sh`
 checks for it): `git clone --recurse-submodules <url>`, or `git submodule update --init` after a
@@ -83,15 +130,21 @@ plain clone.
 ## Undo
 Stage B first: `sudo install/stageB/stageB-disable.sh` (it restores the ceiling and the PipeWire +6 dB
 limiter setup), then optionally the full uninstall:
-`sudo /usr/local/lib/zenbook-sp/uninstall.sh` (or `install/uninstall.sh`), then reboot. Nothing in /boot is changed. If audio
-breaks badly, the 7.2.14 kernel in GRUB is untouched.
+`sudo /usr/local/lib/zenbook-sp/uninstall.sh` (or `install/uninstall.sh`), then reboot. It removes the
+modules from every kernel they were added to. Nothing in /boot is changed. If audio breaks badly on
+7.3.3, boot 7.2.15 from GRUB: it keeps its own tested modules. 7.2.14 never had any and runs stock
+audio.
 
 ## Layout
 - `install/`: the bundle (5 modules incl. the overlay module, softdep conf, 3 topologies, service,
   install/select/uninstall) + SHA256SUMS
 - `overlay-module/`: source of zenbook_sp_overlay.ko (embeds the compiled dt/ overlay)
-- `kernel/`: 13 patches on vanilla 7.2.15 (the reference's 10 plus build shim, interlocks, debugfs)
+- `kernel/`: 14 patches on vanilla 7.3.3 (the reference's 10 plus build shim, interlocks, debugfs,
+  and the Stage B 0 dB volume cap). The 7.2.15 series is in git history.
+- `kernel-src/vanilla/`: the unpatched 7.3.3 sources of the machine driver, the codec and the
+  headers they need
 - `acdb/`: SP params extracted from the Windows ACDB (Qualcomm/ASUS data, local use only)
 - `scripts/`: the ACDB extractor, decoder, blob generator and V/I check (written for this port)
 - `dt/`, `topology/`: the overlay source, the Zenbook SP m4 and the SP templates from x1e-speakers
-- Build sources: the Fedora SRPM is from koji, and `linux-msm/audioreach-topology` is at d6bb205
+- Build sources: 7.3.3 is from kernel.org stable `v7.3.3` (checked against Fedora's binaries), 7.2.15
+  was from the Fedora SRPM on koji, and `linux-msm/audioreach-topology` is at d6bb205

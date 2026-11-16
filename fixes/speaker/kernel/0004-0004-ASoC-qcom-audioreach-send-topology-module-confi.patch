@@ -1,7 +1,7 @@
-From c1dd8c2a09b3c241d1b04435559fbfdb8fe16899 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: port <port@local>
 Date: Mon, 9 Nov 2026 23:26:23 +0530
-Subject: [PATCH 04/13] 
+Subject: [PATCH 04/14] 
  0004-ASoC-qcom-audioreach-send-topology-module-config-to-.patch
 
 ---
@@ -9,10 +9,10 @@ Subject: [PATCH 04/13]
  1 file changed, 7 insertions(+)
 
 diff --git a/sound/soc/qcom/qdsp6/audioreach.c b/sound/soc/qcom/qdsp6/audioreach.c
-index e6e9eb2..1e0b298 100644
+index cce0ad3..4bc04c2 100644
 --- a/sound/soc/qcom/qdsp6/audioreach.c
 +++ b/sound/soc/qcom/qdsp6/audioreach.c
-@@ -1416,6 +1416,13 @@ int audioreach_set_media_format(struct q6apm_graph *graph,
+@@ -1536,6 +1536,13 @@ int audioreach_set_media_format(struct q6apm_graph *graph,
  		rc = 0;
  	}
  

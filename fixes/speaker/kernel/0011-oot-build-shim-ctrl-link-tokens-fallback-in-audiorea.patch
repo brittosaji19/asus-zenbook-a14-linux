@@ -1,7 +1,7 @@
-From 28cb0ad044c934301a67f9409675072d6fc95b52 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: port <port@local>
 Date: Mon, 9 Nov 2026 23:28:27 +0530
-Subject: [PATCH 11/13] oot build shim: ctrl link tokens fallback in
+Subject: [PATCH 11/14] oot build shim: ctrl link tokens fallback in
  audioreach.h
 
 ---
@@ -9,7 +9,7 @@ Subject: [PATCH 11/13] oot build shim: ctrl link tokens fallback in
  1 file changed, 11 insertions(+)
 
 diff --git a/sound/soc/qcom/qdsp6/audioreach.h b/sound/soc/qcom/qdsp6/audioreach.h
-index 0830c70..a2f0fdd 100644
+index 44a97aa..e797441 100644
 --- a/sound/soc/qcom/qdsp6/audioreach.h
 +++ b/sound/soc/qcom/qdsp6/audioreach.h
 @@ -5,6 +5,17 @@

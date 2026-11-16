@@ -1,7 +1,7 @@
-From f1ba512e9f528cc2b5a3cba5e62f6bbb7b02fcd1 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: port <port@local>
 Date: Mon, 9 Nov 2026 23:26:23 +0530
-Subject: [PATCH 02/13] 
+Subject: [PATCH 02/14] 
  0002-ASoC-codecs-wsa884x-add-V-I-sense-feedback-capture-D.patch
 
 ---
@@ -9,7 +9,7 @@ Subject: [PATCH 02/13]
  1 file changed, 80 insertions(+)
 
 diff --git a/sound/soc/codecs/wsa884x.c b/sound/soc/codecs/wsa884x.c
-index e443fc9..5df8a84 100644
+index 3a74a69..a35ea4c 100644
 --- a/sound/soc/codecs/wsa884x.c
 +++ b/sound/soc/codecs/wsa884x.c
 @@ -733,6 +733,9 @@ struct wsa884x_priv {
@@ -45,7 +45,7 @@ index e443fc9..5df8a84 100644
  static const struct sdw_port_config wsa884x_pconfig[WSA884X_MAX_SWR_PORTS] = {
  	[WSA884X_PORT_DAC] = {
  		.num = WSA884X_PORT_DAC + 1,
-@@ -1729,6 +1748,8 @@ static int wsa884x_spkr_event(struct snd_soc_dapm_widget *w,
+@@ -1727,6 +1746,8 @@ static int wsa884x_spkr_event(struct snd_soc_dapm_widget *w,
  static const struct snd_soc_dapm_widget wsa884x_dapm_widgets[] = {
  	SND_SOC_DAPM_INPUT("IN"),
  	SND_SOC_DAPM_SPK("SPKR", wsa884x_spkr_event),
@@ -54,7 +54,7 @@ index e443fc9..5df8a84 100644
  };
  
  static const DECLARE_TLV_DB_SCALE(pa_gain, -900, 150, -900);
-@@ -1755,6 +1776,7 @@ static const struct snd_kcontrol_new wsa884x_snd_controls[] = {
+@@ -1753,6 +1774,7 @@ static const struct snd_kcontrol_new wsa884x_snd_controls[] = {
  
  static const struct snd_soc_dapm_route wsa884x_audio_map[] = {
  	{"SPKR", NULL, "IN"},
@@ -62,7 +62,7 @@ index e443fc9..5df8a84 100644
  };
  
  static const struct snd_soc_component_driver wsa884x_component_drv = {
-@@ -1835,6 +1857,45 @@ static int wsa884x_set_stream(struct snd_soc_dai *dai,
+@@ -1833,6 +1855,45 @@ static int wsa884x_set_stream(struct snd_soc_dai *dai,
  	return 0;
  }
  
@@ -108,7 +108,7 @@ index e443fc9..5df8a84 100644
  static const struct snd_soc_dai_ops wsa884x_dai_ops = {
  	.hw_params = wsa884x_hw_params,
  	.hw_free = wsa884x_hw_free,
-@@ -1857,6 +1918,19 @@ static struct snd_soc_dai_driver wsa884x_dais[] = {
+@@ -1855,6 +1916,19 @@ static struct snd_soc_dai_driver wsa884x_dais[] = {
  		},
  		.ops = &wsa884x_dai_ops,
  	},
@@ -128,7 +128,7 @@ index e443fc9..5df8a84 100644
  };
  
  static int wsa884x_get_temp(struct wsa884x_priv *wsa884x, long *temp)
-@@ -2083,6 +2157,10 @@ static int wsa884x_probe(struct sdw_slave *pdev,
+@@ -2081,6 +2155,10 @@ static int wsa884x_probe(struct sdw_slave *pdev,
  	wsa884x->sconfig.bps = 1;
  	wsa884x->sconfig.direction = SDW_DATA_DIR_RX;
  	wsa884x->sconfig.type = SDW_STREAM_PDM;
@@ -139,7 +139,7 @@ index e443fc9..5df8a84 100644
  
  	/*
  	 * Port map index starts with 0, however the data port for this codec
-@@ -2095,6 +2173,8 @@ static int wsa884x_probe(struct sdw_slave *pdev,
+@@ -2093,6 +2171,8 @@ static int wsa884x_probe(struct sdw_slave *pdev,
  	pdev->prop.sink_ports = GENMASK(WSA884X_MAX_SWR_PORTS - 1, 0);
  	pdev->prop.simple_clk_stop_capable = true;
  	pdev->prop.sink_dpn_prop = wsa884x_sink_dpn_prop;

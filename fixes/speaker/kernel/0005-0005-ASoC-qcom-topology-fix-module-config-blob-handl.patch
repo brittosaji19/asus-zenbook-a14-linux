@@ -1,7 +1,7 @@
-From 10caeabbf18d4c3a47a3034a647541db70e0bc9c Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: port <port@local>
 Date: Mon, 9 Nov 2026 23:26:23 +0530
-Subject: [PATCH 05/13] 
+Subject: [PATCH 05/14] 
  0005-ASoC-qcom-topology-fix-module-config-blob-handling.patch
 
 ---
@@ -10,10 +10,10 @@ Subject: [PATCH 05/13]
  2 files changed, 45 insertions(+), 12 deletions(-)
 
 diff --git a/sound/soc/qcom/qdsp6/audioreach.c b/sound/soc/qcom/qdsp6/audioreach.c
-index 1e0b298..dd95cf8 100644
+index 4bc04c2..506e48a 100644
 --- a/sound/soc/qcom/qdsp6/audioreach.c
 +++ b/sound/soc/qcom/qdsp6/audioreach.c
-@@ -817,18 +817,46 @@ static int audioreach_set_module_config(struct q6apm_graph *graph,
+@@ -837,18 +837,46 @@ static int audioreach_set_module_config(struct q6apm_graph *graph,
  					const struct audioreach_module *module,
  					const struct audioreach_module_config *cfg)
  {
@@ -69,7 +69,7 @@ index 1e0b298..dd95cf8 100644
  
  static int audioreach_mfc_set_media_format(struct q6apm_graph *graph,
 diff --git a/sound/soc/qcom/qdsp6/topology.c b/sound/soc/qcom/qdsp6/topology.c
-index 1f69fba..df2dc5f 100644
+index faafbc5..8ece334 100644
 --- a/sound/soc/qcom/qdsp6/topology.c
 +++ b/sound/soc/qcom/qdsp6/topology.c
 @@ -316,14 +316,17 @@ audioreach_get_module_priv_data(const struct snd_soc_tplg_private *private)

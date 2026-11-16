@@ -11,10 +11,15 @@
 #   test       protection with lowered limits (35 C, 0.15 mm) to check that it reacts
 #   production protection with the Zenbook's own Windows ACDB limits (90 C, 0.6 mm)
 #
+# Kernel update: if the setup is already installed (for another kernel), run it WITHOUT a
+# variant while booted into the new kernel. It then only adds this bundle's modules for that
+# kernel (plus the stage B machine driver if stage B is enabled). The topology variant, the
+# service, the modprobe options and the PipeWire setup are kept as they are.
+#
 # Everything is checked before anything is changed. Undo: sudo ./uninstall.sh
 set -eu
 
-KVER=7.2.15-200.fc44.aarch64
+KVER=7.3.3-200.fc44.aarch64
 HERE=$(cd "$(dirname "$0")" && pwd)
 PREFIX=/usr/local/lib/zenbook-sp
 STATE=/var/lib/zenbook-sp
@@ -25,7 +30,7 @@ SOFTDEP=/etc/modprobe.d/zenbook-sp-overlay.conf
 INITRD=/boot/initramfs-$KVER.img
 DT=/sys/firmware/devicetree/base
 SWR=$DT/soc@0/soundwire@6b10000
-VARIANT=${1:-ftm}
+VARIANT=${1:-}
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 hex1() { od -An -tx1 "$1" 2>/dev/null | tr -s ' \n' ' ' | sed 's/^ //;s/ $//'; }
@@ -33,11 +38,24 @@ hex4() { od -An -tx4 --endian=big "$1" 2>/dev/null | tr -s ' \n' ' ' | sed 's/^ 
 
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo $0 $*"
 [ "$(uname -r)" = "$KVER" ] || die "running kernel $(uname -r); this bundle was built for $KVER only"
-case "$VARIANT" in ftm|test|production) ;; *) die "variant must be ftm, test or production" ;; esac
-[ ! -e "$STATE/installed" ] || die "already installed; use select-variant.sh, or uninstall.sh first"
+ADD=0
+STAGEB=0
+if [ -e "$STATE/installed" ]; then
+	# installed for another kernel: only add this kernel's modules
+	[ ! -e "$MODDIR" ] || die "already installed for $KVER; use select-variant.sh, or uninstall.sh first"
+	[ -z "$VARIANT" ] || die "already installed (variant $(cat "$STATE/variant" 2>/dev/null)): run without a variant to add kernel $KVER, or use select-variant.sh"
+	ADD=1
+	[ ! -e "$STATE/stageB" ] || STAGEB=1
+else
+	VARIANT=${VARIANT:-ftm}
+	case "$VARIANT" in ftm|test|production) ;; *) die "variant must be ftm, test or production" ;; esac
+fi
 
 echo "== 1/4 verifying the bundle"
 (cd "$HERE" && sha256sum -c --quiet SHA256SUMS) || die "bundle checksum mismatch"
+if [ "$STAGEB" -eq 1 ]; then
+	(cd "$HERE/stageB" && sha256sum -c --quiet SHA256SUMS) || die "stage B bundle checksum mismatch"
+fi
 
 echo "== 2/4 checking the live device tree against what the overlay was written for"
 grep -qx 'asus,zenbook-a14-ux3407qa' "$DT/compatible" 2>/dev/null ||
@@ -66,6 +84,11 @@ mkdir -p "$STATE/backup" "$PREFIX/tplg"
 
 install -d "$MODDIR"
 install -m644 "$HERE"/modules/*.ko "$MODDIR/"
+if [ "$STAGEB" -eq 1 ]; then
+	# stage B is enabled (speaker_protection=1): the machine driver with the 0 dB digital volume cap
+	install -m644 "$HERE/stageB/snd-soc-x1e80100.ko" "$MODDIR/"
+	echo "   stage B is enabled: stage B machine driver installed"
+fi
 depmod -a "$KVER"
 for m in snd_soc_wsa884x snd_soc_x1e80100 snd_q6apm q6apm_dai zenbook_sp_overlay; do
 	p=$(modinfo -k "$KVER" -n "$m")
@@ -74,16 +97,20 @@ done
 install -m644 "$HERE/zenbook-sp-overlay.conf" "$SOFTDEP"
 echo "   softdep: $SOFTDEP"
 
-install -m644 "$HERE"/tplg/*.bin "$PREFIX/tplg/"
-install -d "$FWDIR"
-install -m644 "$PREFIX/tplg/$VARIANT.bin" "$FWDIR/$FWNAME"
-echo "$VARIANT" > "$STATE/variant"
-echo "   topology: $VARIANT -> $FWDIR/$FWNAME"
+if [ "$ADD" -eq 1 ]; then
+	echo "   topology: kept ($(cat "$STATE/variant" 2>/dev/null))"
+else
+	install -m644 "$HERE"/tplg/*.bin "$PREFIX/tplg/"
+	install -d "$FWDIR"
+	install -m644 "$PREFIX/tplg/$VARIANT.bin" "$FWDIR/$FWNAME"
+	echo "$VARIANT" > "$STATE/variant"
+	echo "   topology: $VARIANT -> $FWDIR/$FWNAME"
+fi
 
 if [ "$n_initrd" -gt 0 ]; then
 	cp -a "$INITRD" "$STATE/backup/"
 	dracut -f --add-drivers zenbook_sp_overlay --kver "$KVER"
-	touch "$STATE/initrd-rebuilt"
+	touch "$STATE/initrd-rebuilt-$KVER"
 	echo "   initramfs rebuilt with the patched modules and the overlay module (original saved)"
 fi
 
@@ -97,5 +124,9 @@ systemctl enable spkr-vi-feedback.service
 touch "$STATE/installed"
 
 echo
-echo "Installed (stage A, volume ceiling unchanged). Reboot to activate:  sudo systemctl reboot"
+if [ "$ADD" -eq 1 ]; then
+	echo "Added kernel $KVER to the existing install (variant $(cat "$STATE/variant" 2>/dev/null)$([ "$STAGEB" -eq 1 ] && echo ', stage B')). Reboot to activate:  sudo systemctl reboot"
+else
+	echo "Installed (stage A, volume ceiling unchanged). Reboot to activate:  sudo systemctl reboot"
+fi
 echo "Nothing in /boot was changed. To undo: sudo $PREFIX/uninstall.sh  (then reboot)"

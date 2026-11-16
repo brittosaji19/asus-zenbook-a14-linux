@@ -1,7 +1,7 @@
-From c92eb5716216f51f45eec20da2d07e6e267bdbb4 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: port <port@local>
 Date: Mon, 9 Nov 2026 23:34:58 +0530
-Subject: [PATCH 12/13] Zenbook safety interlocks: SP topology own name;
+Subject: [PATCH 12/14] Zenbook safety interlocks: SP topology own name;
  caps/DRE gain only with VI link + SP topology
 
 ---
@@ -11,7 +11,7 @@ Subject: [PATCH 12/13] Zenbook safety interlocks: SP topology own name;
  3 files changed, 85 insertions(+), 5 deletions(-)
 
 diff --git a/sound/soc/codecs/wsa884x.c b/sound/soc/codecs/wsa884x.c
-index af9d1cb..c7f35b8 100644
+index 50e178f..ff16cd2 100644
 --- a/sound/soc/codecs/wsa884x.c
 +++ b/sound/soc/codecs/wsa884x.c
 @@ -12,6 +12,7 @@
@@ -72,14 +72,13 @@ index af9d1cb..c7f35b8 100644
  		snd_soc_component_write_field(component, WSA884X_DRE_CTL_0,
  					      WSA884X_DRE_CTL_0_PROG_DELAY_MASK, 0x3);
 diff --git a/sound/soc/qcom/qdsp6/topology.c b/sound/soc/qcom/qdsp6/topology.c
-index 32c805c..607a50d 100644
+index d16491d..bab21de 100644
 --- a/sound/soc/qcom/qdsp6/topology.c
 +++ b/sound/soc/qcom/qdsp6/topology.c
-@@ -1345,7 +1345,20 @@ int audioreach_tplg_init(struct snd_soc_component *component)
+@@ -1447,8 +1447,21 @@ int audioreach_tplg_init(struct snd_soc_component *component)
  	if (!tplg_fw_name)
  		return -ENOMEM;
  
--	ret = request_firmware(&fw, tplg_fw_name, dev);
 +	/*
 +	 * Speaker protection topology under its own name, so that only this
 +	 * (patched) driver ever loads it; stock kernels keep the stock topology.
@@ -89,6 +88,8 @@ index 32c805c..607a50d 100644
 +	if (!sp_fw_name)
 +		return -ENOMEM;
 +
+ 	const struct firmware *fw __free(firmware) = NULL;
+-	ret = request_firmware(&fw, tplg_fw_name, dev);
 +	ret = firmware_request_nowarn(&fw, sp_fw_name, dev);
 +	if (!ret)
 +		dev_info(dev, "using speaker protection topology %s\n", sp_fw_name);
