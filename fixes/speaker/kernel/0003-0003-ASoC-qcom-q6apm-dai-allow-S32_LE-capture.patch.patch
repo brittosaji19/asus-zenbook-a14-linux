@@ -8,7 +8,7 @@ Subject: [PATCH 03/14] 0003-ASoC-qcom-q6apm-dai-allow-S32_LE-capture.patch
  1 file changed, 5 insertions(+), 1 deletion(-)
 
 diff --git a/sound/soc/qcom/qdsp6/q6apm-dai.c b/sound/soc/qcom/qdsp6/q6apm-dai.c
-index 033197b..e7edcd5 100644
+index cac59c1..881c35e 100644
 --- a/sound/soc/qcom/qdsp6/q6apm-dai.c
 +++ b/sound/soc/qcom/qdsp6/q6apm-dai.c
 @@ -93,7 +93,8 @@ static const struct snd_pcm_hardware q6apm_dai_hardware_capture = {
@@ -21,7 +21,7 @@ index 033197b..e7edcd5 100644
  	.rates =                SNDRV_PCM_RATE_8000_48000,
  	.rate_min =             8000,
  	.rate_max =             48000,
-@@ -522,6 +523,9 @@ static int q6apm_dai_hw_params(struct snd_soc_component *component,
+@@ -526,6 +527,9 @@ static int q6apm_dai_hw_params(struct snd_soc_component *component,
  	case SNDRV_PCM_FORMAT_S24_LE:
  		prtd->bits_per_sample = 24;
  		break;
@@ -32,5 +32,5 @@ index 033197b..e7edcd5 100644
  		return -EINVAL;
  	}
 -- 
-2.56.0
+2.56.1
 

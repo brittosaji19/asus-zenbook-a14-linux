@@ -10,7 +10,7 @@
 #    filter disabled, speaker volume preset to 40 % (the same slider position is much louder now)
 # Undo: sudo install/stageB/stageB-disable.sh, then reboot.
 set -eu
-KVER=7.3.3-300.fc45.aarch64
+KVER=7.3.4-300.fc45.aarch64
 HERE=$(cd "$(dirname "$0")" && pwd)
 PREFIX=/usr/local/lib/zenbook-sp
 STATE=/var/lib/zenbook-sp

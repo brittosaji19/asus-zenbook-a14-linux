@@ -9,10 +9,10 @@ Subject: [PATCH 06/14]
  1 file changed, 13 insertions(+)
 
 diff --git a/sound/soc/codecs/wsa884x.c b/sound/soc/codecs/wsa884x.c
-index a35ea4c..50e178f 100644
+index 395b017..9ace42e 100644
 --- a/sound/soc/codecs/wsa884x.c
 +++ b/sound/soc/codecs/wsa884x.c
-@@ -1673,12 +1673,25 @@ static int wsa884x_codec_probe(struct snd_soc_component *comp)
+@@ -1674,12 +1674,25 @@ static int wsa884x_codec_probe(struct snd_soc_component *comp)
  	return 0;
  }
  
@@ -39,5 +39,5 @@ index a35ea4c..50e178f 100644
  		snd_soc_component_write_field(component, WSA884X_DRE_CTL_0,
  					      WSA884X_DRE_CTL_0_PROG_DELAY_MASK, 0x3);
 -- 
-2.56.0
+2.56.1
 

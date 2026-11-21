@@ -9,7 +9,7 @@ Subject: [PATCH 13/14] debug: q6apm debugfs raw param GET only (set disabled)
  2 files changed, 116 insertions(+)
 
 diff --git a/sound/soc/qcom/qdsp6/q6apm.c b/sound/soc/qcom/qdsp6/q6apm.c
-index f167b9d..22f615d 100644
+index a79bbb3..9b95b53 100644
 --- a/sound/soc/qcom/qdsp6/q6apm.c
 +++ b/sound/soc/qcom/qdsp6/q6apm.c
 @@ -2,6 +2,7 @@
@@ -20,7 +20,7 @@ index f167b9d..22f615d 100644
  #include <linux/delay.h>
  #include <linux/jiffies.h>
  #include <linux/kernel.h>
-@@ -856,6 +857,101 @@ static const struct snd_soc_component_driver q6apm_audio_component = {
+@@ -874,6 +875,101 @@ static const struct snd_soc_component_driver q6apm_audio_component = {
  	.remove_order   = SND_SOC_COMP_ORDER_LAST,
  };
  
@@ -122,7 +122,7 @@ index f167b9d..22f615d 100644
  static int apm_probe(gpr_device_t *gdev)
  {
  	struct device *dev = &gdev->dev;
-@@ -885,6 +981,9 @@ static int apm_probe(gpr_device_t *gdev)
+@@ -903,6 +999,9 @@ static int apm_probe(gpr_device_t *gdev)
  
  	q6apm_get_apm_state(apm);
  
@@ -132,7 +132,7 @@ index f167b9d..22f615d 100644
  	ret = snd_soc_register_component(dev, &q6apm_audio_component, NULL, 0);
  	if (ret < 0) {
  		dev_err(dev, "failed to register q6apm: %d\n", ret);
-@@ -900,6 +999,9 @@ static int apm_probe(gpr_device_t *gdev)
+@@ -918,6 +1017,9 @@ static int apm_probe(gpr_device_t *gdev)
  
  static void apm_remove(gpr_device_t *gdev)
  {
@@ -142,7 +142,7 @@ index f167b9d..22f615d 100644
  	of_platform_depopulate(&gdev->dev);
  	snd_soc_unregister_component(&gdev->dev);
  }
-@@ -944,6 +1046,7 @@ static int apm_callback(const struct gpr_resp_pkt *data, void *priv, int op)
+@@ -962,6 +1064,7 @@ static int apm_callback(const struct gpr_resp_pkt *data, void *priv, int op)
  		case APM_CMD_GRAPH_FLUSH:
  		case APM_CMD_GRAPH_STOP:
  		case APM_CMD_SET_CFG:
@@ -150,7 +150,7 @@ index f167b9d..22f615d 100644
  			apm->result.opcode = result->opcode;
  			apm->result.status = result->status;
  			if (result->status)
-@@ -969,6 +1072,14 @@ static int apm_callback(const struct gpr_resp_pkt *data, void *priv, int op)
+@@ -993,6 +1096,14 @@ static int apm_callback(const struct gpr_resp_pkt *data, void *priv, int op)
  			break;
  		}
  		break;
@@ -182,5 +182,5 @@ index 5cb51ca..d125491 100644
  
  struct audio_buffer {
 -- 
-2.56.0
+2.56.1
 

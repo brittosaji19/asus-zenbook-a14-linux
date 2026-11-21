@@ -11,7 +11,7 @@ Subject: [PATCH 12/14] Zenbook safety interlocks: SP topology own name;
  3 files changed, 85 insertions(+), 5 deletions(-)
 
 diff --git a/sound/soc/codecs/wsa884x.c b/sound/soc/codecs/wsa884x.c
-index 50e178f..ff16cd2 100644
+index 9ace42e..ae6a26e 100644
 --- a/sound/soc/codecs/wsa884x.c
 +++ b/sound/soc/codecs/wsa884x.c
 @@ -12,6 +12,7 @@
@@ -22,7 +22,7 @@ index 50e178f..ff16cd2 100644
  #include <linux/mutex.h>
  #include <linux/pm_runtime.h>
  #include <linux/regmap.h>
-@@ -1683,15 +1684,45 @@ static bool pa_dre_gain;
+@@ -1684,15 +1685,45 @@ static bool pa_dre_gain;
  module_param(pa_dre_gain, bool, 0644);
  MODULE_PARM_DESC(pa_dre_gain, "Speaker mode: DRE controlled PA gain up to G_21_DB (needs speaker protection)");
  
@@ -72,10 +72,10 @@ index 50e178f..ff16cd2 100644
  		snd_soc_component_write_field(component, WSA884X_DRE_CTL_0,
  					      WSA884X_DRE_CTL_0_PROG_DELAY_MASK, 0x3);
 diff --git a/sound/soc/qcom/qdsp6/topology.c b/sound/soc/qcom/qdsp6/topology.c
-index d16491d..bab21de 100644
+index 05daa51..f2b7b5e 100644
 --- a/sound/soc/qcom/qdsp6/topology.c
 +++ b/sound/soc/qcom/qdsp6/topology.c
-@@ -1447,8 +1447,21 @@ int audioreach_tplg_init(struct snd_soc_component *component)
+@@ -1462,8 +1462,21 @@ int audioreach_tplg_init(struct snd_soc_component *component)
  	if (!tplg_fw_name)
  		return -ENOMEM;
  
@@ -162,5 +162,5 @@ index 02a69b8..3538178 100644
  		/*
  		 * Set limit of -3 dB on Digital Volume and 0 dB on PA Volume
 -- 
-2.56.0
+2.56.1
 

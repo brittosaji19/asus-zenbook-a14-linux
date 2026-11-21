@@ -167,10 +167,10 @@ index 35541b2..44a97aa 100644
  	uint32_t log_code;
  	uint32_t log_tap_point_id;
 diff --git a/sound/soc/qcom/qdsp6/topology.c b/sound/soc/qcom/qdsp6/topology.c
-index 8ece334..d16491d 100644
+index 5f0d995..05daa51 100644
 --- a/sound/soc/qcom/qdsp6/topology.c
 +++ b/sound/soc/qcom/qdsp6/topology.c
-@@ -448,6 +448,7 @@ static struct audioreach_module *audioreach_parse_common_tokens(struct q6apm *ap
+@@ -459,6 +459,7 @@ static struct audioreach_module *audioreach_parse_common_tokens(struct q6apm *ap
  	uint32_t dst_mod_inst_id[AR_MAX_MOD_LINKS] = { 0, };
  	uint32_t dst_mod_ip_port_id[AR_MAX_MOD_LINKS] = { 0, };
  	uint32_t src_mod_inst_id = 0;
@@ -178,7 +178,7 @@ index 8ece334..d16491d 100644
  
  	int module_id = 0, instance_id = 0, tkn_count = 0;
  	const struct snd_soc_tplg_vendor_value_elem *mod_elem;
-@@ -561,6 +562,18 @@ static struct audioreach_module *audioreach_parse_common_tokens(struct q6apm *ap
+@@ -572,6 +573,18 @@ static struct audioreach_module *audioreach_parse_common_tokens(struct q6apm *ap
  		case AR_TKN_U32_MODULE_DST_IN_PORT_ID7:
  			dst_mod_ip_port_id[7] = le32_to_cpu(mod_elem->value);
  			break;
@@ -197,7 +197,7 @@ index 8ece334..d16491d 100644
  		default:
  			break;
  
-@@ -576,6 +589,10 @@ static struct audioreach_module *audioreach_parse_common_tokens(struct q6apm *ap
+@@ -587,6 +600,10 @@ static struct audioreach_module *audioreach_parse_common_tokens(struct q6apm *ap
  		mod->max_ip_port = max_ip_port;
  		mod->max_op_port = max_op_port;
  		mod->src_mod_inst_id = src_mod_inst_id;
@@ -209,5 +209,5 @@ index 8ece334..d16491d 100644
  			if (src_mod_op_port_id[pn] && dst_mod_inst_id[pn] &&
  			    dst_mod_ip_port_id[pn]) {
 -- 
-2.56.0
+2.56.1
 

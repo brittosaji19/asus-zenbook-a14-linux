@@ -1,8 +1,10 @@
 # Zenbook A14 (UX3407QA) DSP speaker protection — work in progress
 
+> Managed by ../zenbook-a14/zenbook-a14 (enable / disable / rebuild for a new kernel); see its README.
+
 A port of [x1e-speakers](https://github.com/justririll/x1e-speakers) (an experimental project for the
 Vivobook S15) to the ASUS Zenbook A14 UX3407QA (X1P42100), running Fedora 45 kernel
-`7.3.3-300.fc45.aarch64` (developed and calibrated on `7.2.15-200.fc44.aarch64`). It uses the
+`7.3.4-300.fc45.aarch64` (developed and calibrated on `7.2.15-200.fc44.aarch64`). It uses the
 **Zenbook's own** speaker calibration, taken from the Windows driver's `acdb_cal.acdb`, which ships
 in the `qcacsp_crd8380` 1.0.4516.4000 package and binds to `SUBSYS_12A41043`.
 
@@ -19,6 +21,16 @@ verified") but has not been booted on fc45 yet. After `sudo install/install.sh` 
 repeat the Stage A1 log checks and `scripts/vi_check.py` before trusting the lifted ceiling. The
 calibration and thermal results below are from 7.2.15. The topology and calibration don't depend
 on the kernel and are unchanged.
+
+**2026-11-21: ported to 7.3.4-300.fc45.** Upstream 7.3.4 changed 4 of the patched files. 13
+patches carry over unchanged (only line offsets moved). **0005 was re-ported by hand:** 7.3.4
+adds its own fix for the module-config blob over-read, but it reads the blob size the other way
+(see "What was verified"). Unpatched, 7.3.4 would reject the SP calibration blob. It is checked
+offline but has not been booted on 7.3.4 yet. Speaker protection is not installed right now, so
+this is a first install (`sudo ../zenbook-a14/zenbook-a14 enable speaker --variant <V>`, then
+reboot). Run the Stage A1 checks first. In particular, `sp-tplg` must load with no
+`-EINVAL` / widget load error, which would mean the 0005 port is wrong. Also run
+`scripts/vi_check.py` before stage B.
 
 ## Results on this unit
 - The V/I feedback is real: corr 0.98, and repeatable to 0.05%.
@@ -69,6 +81,30 @@ on the kernel and are unchanged.
 
   0014 is new: the Stage B 0 dB WSA digital volume cap. It used to exist only in the Stage B binary.
   Builds have zero warnings at W=1.
+- Patches (7.3.4, kernel.org stable `v7.3.4` 7595a62d4): upstream changed `wsa884x.c` (hwmon temp
+  range is now the -10..150 C trim range, was 5..45 C), `q6apm-dai.c` (hw pointer modulo periods),
+  `q6apm.c` (pos-buf unmap token, unmap on component remove) and `topology.c` (its own
+  module-config blob fix). On rebase, 0001-0004 and 0006-0014 merge without conflict. Each one's
+  diff is identical to its 7.3.3 version apart from line numbers. The 7.3.4 changes don't touch
+  the code they rely on. 0003's S32_LE change is separate from the pointer fix. 0013's GET_CFG
+  debugfs path doesn't use the unmap path. No header or struct changed.
+  - 0005 conflicts with upstream's blob fix. Upstream reads the MODULE_CFG array `size` as the
+    byte count of `data[]` (header excluded) and requires `16 + size` bytes to remain. Our
+    topology (`zenbook_sp_blob.py`) writes the whole element size, header included, as every
+    vendor array in that walk does. Our `audioreach_set_module_config()` sends `size - 16`. In
+    all 6 shipped topologies, both SP blobs (RX 5840-5864 B, VI 1400-1480 B) are the last
+    element of the widget private data. Upstream's check would therefore return -EINVAL on
+    every one, and the ported check accepts all of them. The port keeps the header-inclusive
+    size, with an overflow-safe bound. It also keeps upstream's zero-size walk guard and its
+    IS_ERR handling, which clears `mod->data`, and drops our older IS_ERR hunk.
+- Modules (7.3.4-300.fc45): built with `zenbook-a14 rebuild`. Vanilla `v7.3.4` builds have code
+  identical to Fedora's 7.3.4 modules, using the same GCC 16.2.1 20261029. In the patched builds,
+  stage A/B `snd-soc-x1e80100` and `zenbook_sp_overlay` have every section identical to the
+  7.3.3-300.fc45 builds. The other three modules differ in the same sections as vanilla v7.3.3
+  vs v7.3.4, so all of their differences come from upstream. W=1 gives no compiler warnings, only
+  kbuild's "pahole version differs" notice. pahole isn't installed, so no module has `.BTF`, the
+  same as the builds that were booted. The live 7.3.4 tree passes every installer DT check (same
+  phandles, pack-mode and dai-cells).
 - 7.3 upstream changes checked against the patches:
   - Codec DMA `active_channels_mask` and the SP V/I map are now derived from a physical
     `channel_map`. Every WSA path here uses a contiguous map (RX FL/FR, V/I 2ch S32_LE), so the
@@ -90,7 +126,8 @@ on the kernel and are unchanged.
 
 ## Safety interlocks added (beyond the reference)
 1. The patched `snd-q6apm` loads `X1E80100-ASUS-Zenbook-A14-sp-tplg.bin`. Stock kernels never see the
-   SP topology, and they still have the 4x blob over-read bug that patch 0005 fixes.
+   SP topology. Kernels up to 7.3.3 still have the 4x blob over-read bug that patch 0005 fixes. 7.3.4
+   has its own fix, but that fix reads the blob size differently and rejects the SP blob.
 2. `snd_soc_x1e80100 speaker_protection=1` lifts the caps only if the DT has `wsa-vi-dai-link` AND the
    topology has the `sp_rx` widget. Otherwise the caps stay and a warning is logged.
 3. `snd_soc_wsa884x pa_dre_gain=1` (+21 dB) applies only if the amp's DT node has the V/I DAI cell AND
@@ -136,6 +173,9 @@ To rebuild for a new kernel:
    Build Stage A from 0001-0013, Stage B's `snd-soc-x1e80100` from 0001-0014, and `overlay-module/`.
 4. Build the same tag unpatched and compare its code sections with the Fedora modules.
 5. Bump `KVER` in `install.sh` and `stageB-enable.sh`, then regenerate both `SHA256SUMS` files.
+6. Put the tag the patches now apply to into `kernel/BASE`. `zenbook-a14 rebuild` checks each
+   patched file against the patches' `index` lines and stops if upstream changed one. When
+   nothing changed, it does steps 1 and 3-5 itself.
 
 ## Cloning
 `topology/third_party/audioreach-topology` is a git submodule pinned at d6bb205 (`build-tplg.sh`
@@ -147,20 +187,23 @@ Stage B first: `sudo install/stageB/stageB-disable.sh` (it restores the ceiling 
 limiter setup), then optionally the full uninstall:
 `sudo /usr/local/lib/zenbook-sp/uninstall.sh` (or `install/uninstall.sh`), then reboot. It removes the
 modules from every kernel they were added to. Nothing in /boot is changed. If audio breaks badly on
-7.3.3-300.fc45, boot 7.3.3-200.fc44 or 7.2.15 from GRUB. Each keeps its own modules, which have
-already been booted with protection active. Each kernel's bundle is in git history (787d8ca for
+7.3.4-300.fc45, boot 7.2.11-300.fc45 from GRUB. It has no speaker bundle, so it runs stock audio
+with the ceiling. The kernels that were booted with protection active (7.3.3, 7.2.15) are no longer
+installed. Each kernel's bundle is in git history (243fac3 for 7.3.3-300.fc45, 787d8ca for
 7.3.3-200.fc44, d341d48 for 7.2.15).
 
 ## Layout
 - `install/`: the bundle (5 modules incl. the overlay module, softdep conf, 3 topologies, service,
   install/select/uninstall) + SHA256SUMS
 - `overlay-module/`: source of zenbook_sp_overlay.ko (embeds the compiled dt/ overlay)
-- `kernel/`: 14 patches on vanilla 7.3.3 (the reference's 10 plus build shim, interlocks, debugfs,
-  and the Stage B 0 dB volume cap). The 7.2.15 series is in git history.
-- `kernel-src/vanilla/`: the unpatched 7.3.3 sources of the machine driver, the codec and the
+- `kernel/`: 14 patches on vanilla 7.3.4 (`kernel/BASE`): the reference's 10 plus build shim,
+  interlocks, debugfs, and the Stage B 0 dB volume cap. The 7.3.3 and 7.2.15 series are in git
+  history.
+- `kernel-src/vanilla/`: the unpatched 7.3.4 sources of the machine driver, the codec and the
   headers they need
 - `acdb/`: SP params extracted from the Windows ACDB (Qualcomm/ASUS data, local use only)
 - `scripts/`: the ACDB extractor, decoder, blob generator and V/I check (written for this port)
 - `dt/`, `topology/`: the overlay source, the Zenbook SP m4 and the SP templates from x1e-speakers
-- Build sources: 7.3.3 is from kernel.org stable `v7.3.3` (checked against Fedora's binaries), 7.2.15
+- Build sources: 7.3.4 and 7.3.3 are from kernel.org stable `v7.3.4` / `v7.3.3` (checked against
+  Fedora's binaries), 7.2.15
   was from the Fedora SRPM on koji, and `linux-msm/audioreach-topology` is at d6bb205
