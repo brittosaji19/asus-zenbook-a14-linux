@@ -8,14 +8,15 @@
 # Stage D: libcamera list + capture
 # The hold-back lives in /run/modprobe.d (cleared by a reboot). Log: install/camera-test-<time>.log
 set -u
-KVER=7.2.15-200.fc44.aarch64
+KVER=$(uname -r)
 HERE=$(cd "$(dirname "$0")" && pwd)
+BUNDLE=$(cd "$HERE/.." && pwd)/kernels/$KVER
 MODDIR=/lib/modules/$KVER/updates/zenbook-cam
 HOLD=/run/modprobe.d/zenbook-cam-hold.conf
 LOG=${ZCAM_LOG:-"$HERE/camera-test-$(date +%H%M%S).log"}
 die() { echo "STOP: $*"; sync; exit 1; }
 [ "$(id -u)" -eq 0 ] || { echo "run with sudo" >&2; exit 1; }
-[ "$(uname -r)" = "$KVER" ] || { echo "kernel $(uname -r) != $KVER" >&2; exit 1; }
+[ -f "$BUNDLE/SHA256SUMS" ] || { echo "no bundle for the running kernel $KVER in $BUNDLE (zenbook-a14 rebuild $KVER camera)" >&2; exit 1; }
 
 if [ "${1:-}" = unload ]; then
 	rm -f "$HOLD"
@@ -32,12 +33,13 @@ stage_end() { echo "-- kernel log:"; klog; sync; }
 
 echo "== $(date)  $(uname -r)"
 (cd "$HERE" && sha256sum -c --quiet SHA256SUMS) || die "bundle checksum mismatch"
+(cd "$BUNDLE" && sha256sum -c --quiet SHA256SUMS) || die "$KVER bundle checksum mismatch"
 [ -d /sys/module/zenbook_cam_overlay ] && die "overlay already loaded (run: sudo $0 unload)"
 rpm -q v4l-utils libcamera-tools >/dev/null 2>&1 || echo "   (v4l-utils / libcamera-tools not installed: stage D limited)"
 
 echo "== modules -> $MODDIR"
 install -d "$MODDIR"
-install -m644 "$HERE"/modules/*.ko "$MODDIR/"
+install -m644 "$BUNDLE"/modules/*.ko "$MODDIR/"
 depmod -a "$KVER"
 for m in qcom_camss i2c_qcom_cci ov02c10 zenbook_cam_overlay; do
 	p=$(modinfo -k "$KVER" -n $m)

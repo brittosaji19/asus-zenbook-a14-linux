@@ -1,0 +1,17 @@
+[Unit]
+Description=Zenbook A14: lid wakeup off while suspending with the lid open (deep sleep false wake)
+Documentation=file:///home/brittosaji/playground/zenbook-a14/fixes/socsleep/README.md
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+SyslogIdentifier=zenbook-a14-socsleep
+TimeoutSec=10
+# ExecStart runs just before suspend; ExecStop runs on wake, when suspend.target goes away.
+ExecStart=-/usr/local/sbin/zenbook-a14-socsleep hook pre
+ExecStop=-/usr/local/sbin/zenbook-a14-socsleep hook post
+
+[Install]
+WantedBy=suspend.target hybrid-sleep.target suspend-then-hibernate.target

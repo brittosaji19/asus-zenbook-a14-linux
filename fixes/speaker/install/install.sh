@@ -11,16 +11,20 @@
 #   test       protection with lowered limits (35 C, 0.15 mm) to check that it reacts
 #   production protection with the Zenbook's own Windows ACDB limits (90 C, 0.6 mm)
 #
+# The kernel-specific parts (patched modules, stage B machine driver) come from
+# ../kernels/<running kernel>/, built by `zenbook-a14 rebuild`. Everything else is here.
+#
 # Kernel update: if the setup is already installed (for another kernel), run it WITHOUT a
-# variant while booted into the new kernel. It then only adds this bundle's modules for that
-# kernel (plus the stage B machine driver if stage B is enabled). The topology variant, the
-# service, the modprobe options and the PipeWire setup are kept as they are.
+# variant while booted into the new kernel. It then only adds that kernel's modules (plus the
+# stage B machine driver if stage B is enabled). The topology variant, the service, the
+# modprobe options and the PipeWire setup are kept as they are.
 #
 # Everything is checked before anything is changed. Undo: sudo ./uninstall.sh
 set -eu
 
-KVER=7.3.4-300.fc45.aarch64
+KVER=$(uname -r)
 HERE=$(cd "$(dirname "$0")" && pwd)
+BUNDLE=$(cd "$HERE/.." && pwd)/kernels/$KVER
 PREFIX=/usr/local/lib/zenbook-sp
 STATE=/var/lib/zenbook-sp
 MODDIR=/lib/modules/$KVER/updates/zenbook-sp
@@ -37,7 +41,7 @@ hex1() { od -An -tx1 "$1" 2>/dev/null | tr -s ' \n' ' ' | sed 's/^ //;s/ $//'; }
 hex4() { od -An -tx4 --endian=big "$1" 2>/dev/null | tr -s ' \n' ' ' | sed 's/^ //;s/ $//'; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo $0 $*"
-[ "$(uname -r)" = "$KVER" ] || die "running kernel $(uname -r); this bundle was built for $KVER only"
+[ -f "$BUNDLE/SHA256SUMS" ] || die "no bundle for the running kernel $KVER in $BUNDLE (zenbook-a14 rebuild $KVER speaker)"
 ADD=0
 STAGEB=0
 if [ -e "$STATE/installed" ]; then
@@ -53,6 +57,10 @@ fi
 
 echo "== 1/4 verifying the bundle"
 (cd "$HERE" && sha256sum -c --quiet SHA256SUMS) || die "bundle checksum mismatch"
+(cd "$BUNDLE" && sha256sum -c --quiet SHA256SUMS) || die "$KVER bundle checksum mismatch"
+for m in "$BUNDLE"/modules/*.ko "$BUNDLE"/stageB/*.ko; do
+	[ "$(modinfo -F vermagic "$m" | cut -d' ' -f1)" = "$KVER" ] || die "$m is not built for $KVER"
+done
 if [ "$STAGEB" -eq 1 ]; then
 	(cd "$HERE/stageB" && sha256sum -c --quiet SHA256SUMS) || die "stage B bundle checksum mismatch"
 fi
@@ -83,10 +91,10 @@ echo "== 4/4 installing (nothing was changed before this point)"
 mkdir -p "$STATE/backup" "$PREFIX/tplg"
 
 install -d "$MODDIR"
-install -m644 "$HERE"/modules/*.ko "$MODDIR/"
+install -m644 "$BUNDLE"/modules/*.ko "$MODDIR/"
 if [ "$STAGEB" -eq 1 ]; then
 	# stage B is enabled (speaker_protection=1): the machine driver with the 0 dB digital volume cap
-	install -m644 "$HERE/stageB/snd-soc-x1e80100.ko" "$MODDIR/"
+	install -m644 "$BUNDLE/stageB/snd-soc-x1e80100.ko" "$MODDIR/"
 	echo "   stage B is enabled: stage B machine driver installed"
 fi
 depmod -a "$KVER"

@@ -1,0 +1,35 @@
+From 28cb0ad044c934301a67f9409675072d6fc95b52 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Mon, 9 Nov 2026 23:28:27 +0530
+Subject: [PATCH 11/13] oot build shim: ctrl link tokens fallback in
+ audioreach.h
+
+---
+ sound/soc/qcom/qdsp6/audioreach.h | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/sound/soc/qcom/qdsp6/audioreach.h b/sound/soc/qcom/qdsp6/audioreach.h
+index 0830c70..a2f0fdd 100644
+--- a/sound/soc/qcom/qdsp6/audioreach.h
++++ b/sound/soc/qcom/qdsp6/audioreach.h
+@@ -5,6 +5,17 @@
+ #include <linux/types.h>
+ #include <linux/soc/qcom/apr.h>
+ #include <uapi/sound/snd_ar_tokens.h>
++
++/*
++ * Out-of-tree build against the distribution's (unpatched) uapi headers:
++ * control link tokens from the patched snd_ar_tokens.h.
++ */
++#ifndef AR_TKN_U32_MODULE_CTRL_PORT_ID
++#define AR_TKN_U32_MODULE_CTRL_PORT_ID		277
++#define AR_TKN_U32_MODULE_CTRL_PEER_IID		278
++#define AR_TKN_U32_MODULE_CTRL_PEER_PORT_ID	279
++#define AR_TKN_U32_MODULE_CTRL_INTENT_ID	280
++#endif
+ #include <sound/soc.h>
+ struct q6apm;
+ struct q6apm_graph;
+-- 
+2.56.0
+

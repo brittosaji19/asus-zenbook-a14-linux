@@ -1,0 +1,53 @@
+cat: /sys/class/power_supply/qcom-battmgr-bat/capacity: No such file or directory
+== Sat Nov 21 05:10:43 PM IST 2026  kernel 7.3.4-300.fc45.aarch64  battery Discharging 0%
+== sync_state
+   platform/soc@0/1700000.interconnect: synced
+   platform/interconnect-1: synced
+   platform/soc@0/100000.clock-controller: synced
+   platform/soc@0/3d90000.clock-controller: synced
+== USB wakeup: a400000.usb (multiport) enabled -> disabled; USB-C controllers left as they are
+   a600000.usb: enabled
+   a800000.usb: enabled
+
+################################################################################
+## suspending in 10 s. Leave it asleep for AT LEAST 3 MINUTES (on battery),
+## then wake it with a key press. The script carries on by itself.
+################################################################################
+== woke up after 14 s wall clock
+   fan at wake: 0 rpm
+   slept 0 s (deep)
+   SoC sleep entries/time: adsp +561/4s 4597%, aosd +1/0s 85%, apss +1/0s 88%, cxsd +1/0s 87%, ddr +1/0s 88%, ddr_stats +2/466s 488204%
+== last wakeup IRQ: 130 92 Edge lid
+== dp_hs_phy_1 (IRQ 165) fired 0 times during this test
+== kernel warnings since the suspend:
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier 2-0008 for /pmic-glink/connector@0
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier 5-0008 for /pmic-glink/connector@1
+   qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier a800000.usb for /pmic-glink/connector@1
+   qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier a600000.usb for /pmic-glink/connector@0
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   adreno 3d00000.gpu: supply vdd not found, using dummy regulator
+   adreno 3d00000.gpu: supply vddcx not found, using dummy regulator
+== done. a400000.usb wakeup stays disabled until reboot. Log: /home/brittosaji/playground/zenbook-a14-socsleep/install/deep-sleep-test.log

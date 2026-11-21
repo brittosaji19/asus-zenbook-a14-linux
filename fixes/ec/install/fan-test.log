@@ -1,0 +1,73 @@
+== Thu Nov 19 10:00:04 PM IST 2026  kernel 7.3.4-300.fc45.aarch64  BIOS UX3407QA.315
+EC i2c-4@0x5b: mailbox busy=0x00 pending event=0x00
+   fan: speed=3291 running=yes
+   temps (degC): EC's CPU value=75  real CPU/GPU max=42  EC thermistors=37/37/37
+== 90 s: EC gets the real temperature (fan should slow down or stop)
+pushing the CPU temperature to the EC every 2 s for 90 s
+      0s  fan  3291 running=yes  EC uses  43 degC, real 41 degC
+      2s  fan  2937 running=yes  EC uses  38 degC, real 39 degC
+      4s  fan     0 running=yes  EC uses  38 degC, real 38 degC
+      6s  fan     0 running=yes  EC uses  39 degC, real 39 degC
+      8s  fan     0 running=yes  EC uses  39 degC, real 39 degC
+     10s  fan     0 running=yes  EC uses  39 degC, real 39 degC
+     12s  fan     0 running=yes  EC uses  39 degC, real 39 degC
+     14s  fan     0 running=yes  EC uses  40 degC, real 40 degC
+     16s  fan     0 running=yes  EC uses  39 degC, real 39 degC
+     18s  fan     0 running=yes  EC uses  39 degC, real 39 degC
+     20s  fan     0 running=yes  EC uses  39 degC, real 39 degC
+     22s  fan     0 running=yes  EC uses  39 degC, real 39 degC
+     24s  fan     0 running=yes  EC uses  39 degC, real 39 degC
+     26s  fan     0 running=yes  EC uses  39 degC, real 40 degC
+     28s  fan     0 running=yes  EC uses  39 degC, real 39 degC
+     30s  fan     0 running=yes  EC uses  39 degC, real 40 degC
+     32s  fan     0 running=yes  EC uses  39 degC, real 40 degC
+     34s  fan     0 running=yes  EC uses  40 degC, real 40 degC
+     36s  fan     0 running=yes  EC uses  40 degC, real 40 degC
+     38s  fan     0 running=yes  EC uses  40 degC, real 40 degC
+     40s  fan     0 running=yes  EC uses  40 degC, real 40 degC
+     42s  fan     0 running=yes  EC uses  40 degC, real 40 degC
+     44s  fan     0 running=yes  EC uses  40 degC, real 40 degC
+     46s  fan     0 running=yes  EC uses  40 degC, real 40 degC
+     48s  fan     0 running=yes  EC uses  40 degC, real 40 degC
+     50s  fan     0 running=yes  EC uses  40 degC, real 40 degC
+     52s  fan     0 running=yes  EC uses  40 degC, real 40 degC
+     54s  fan     0 running=yes  EC uses  41 degC, real 40 degC
+     56s  fan     0 running=yes  EC uses  41 degC, real 40 degC
+     58s  fan     0 running=yes  EC uses  40 degC, real 40 degC
+     60s  fan     0 running=yes  EC uses  41 degC, real 41 degC
+     62s  fan     0 running=yes  EC uses  41 degC, real 40 degC
+     64s  fan     0 running=yes  EC uses  41 degC, real 41 degC
+     66s  fan     0 running=yes  EC uses  41 degC, real 41 degC
+     68s  fan     0 running=yes  EC uses  40 degC, real 41 degC
+     70s  fan     0 running=yes  EC uses  45 degC, real 45 degC
+     72s  fan     0 running=yes  EC uses  41 degC, real 41 degC
+     74s  fan     0 running=yes  EC uses  41 degC, real 41 degC
+     76s  fan     0 running=yes  EC uses  41 degC, real 42 degC
+     78s  fan     0 running=yes  EC uses  42 degC, real 42 degC
+     80s  fan     0 running=yes  EC uses  42 degC, real 42 degC
+     82s  fan     0 running=yes  EC uses  42 degC, real 41 degC
+     84s  fan     0 running=yes  EC uses  41 degC, real 41 degC
+     86s  fan     0 running=yes  EC uses  41 degC, real 41 degC
+     88s  fan     0 running=yes  EC uses  41 degC, real 41 degC
+EC CPU temperature set back to 75 degC (fan fallback)
+== 20 s after writing 75 back (fan should speed up again)
+    1s  fan     0 running=yes  EC uses  75 degC, real 43 degC
+    2s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+    3s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+    4s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+    5s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+    6s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+    7s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+    8s  fan     0 running=yes  EC uses  75 degC, real 42 degC
+    9s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+   10s  fan     0 running=yes  EC uses  75 degC, real 42 degC
+   11s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+   12s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+   13s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+   14s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+   15s  fan     0 running=yes  EC uses  75 degC, real 42 degC
+   16s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+   17s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+   18s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+   19s  fan     0 running=yes  EC uses  75 degC, real 41 degC
+   20s  fan     0 running=yes  EC uses  75 degC, real 42 degC

@@ -1,5 +1,4 @@
 # kernel module build output (rebuild with the steps in README.md)
-kernel-src/build-*/
 *.o
 *.mod
 *.mod.c

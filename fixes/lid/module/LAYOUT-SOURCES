@@ -1,0 +1,8 @@
+# Upstream files that zenbook_lid_fix.c copies its private struct layouts from, as git blob ids
+# (git hash-object). `zenbook-a14 rebuild` only builds the lid module for a kernel whose files
+# match. If one changed: review the struct copies in zenbook_lid_fix.c against the saved diff,
+# update them if needed, then replace that line with the new blob id.
+# Verified identical in v7.3.3 and v7.3.4 (2026-11-19).
+# base: v7.3.3
+27f06bbc113c96e0b39fe5d464d6fae3c125c025  drivers/pinctrl/qcom/pinctrl-msm.c
+b94ba1a4177ede95042e74a39fcc93eba046063d  drivers/pinctrl/qcom/pinctrl-msm.h

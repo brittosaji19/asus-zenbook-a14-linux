@@ -1,0 +1,719 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+# zenbook-a14: enable, disable and rebuild every ASUS Zenbook A14 (UX3407QA) Linux workaround
+# in fixes/ next to this script, from one place. See README.md next to this script.
+set -uo pipefail
+
+usage() {
+	cat <<'EOF'
+usage: zenbook-a14 status
+       sudo zenbook-a14 enable  [FIX...] [--variant V]
+       sudo zenbook-a14 disable [FIX...]
+       zenbook-a14 rebuild [KERNEL] [FIX...]      (as your user, not with sudo)
+
+FIX              what                                                     per kernel
+poweroff         Shut Down really powers off (PSCI SYSTEM_OFF module)        yes
+lid              closing the lid suspends on 7.3 (lid IRQ dual-edge fix)     yes
+ec               fan from the real CPU temperature; EC told about suspend    no
+socsleep         SoC reaches deep sleep (stuck sync_state, false wakes)      no
+fnkeys           Fn keys: screen brightness, keyboard backlight, touchpad    no
+speaker          DSP speaker protection, volume ceiling kept (stage A)       yes
+speaker-stage-b  ceiling lifted under calibrated protection (stage B)        yes
+camera           front camera (CAMSS, CCI, OV02C10, DT overlay)              yes
+
+enable   With no FIX: poweroff lid ec socsleep fnkeys, plus speaker / speaker-stage-b / camera if they
+         are already set up (what you want after a kernel update). The poweroff and lid modules
+         are installed for every installed kernel they have been built for. speaker and camera
+         install for the running kernel only. A first speaker install needs
+         --variant ftm|test|production. speaker-stage-b takes
+         --variant thermaltest-cal|production-cal80|production-cal (default thermaltest-cal).
+disable  With no FIX: everything, back to stock Fedora (reboot for speaker / camera).
+rebuild  KERNEL defaults to the newest installed kernel (it needs kernel-devel for it).
+         With no FIX: poweroff lid speaker camera. Results go to fixes/<fix>/kernels/<KERNEL>/.
+         Source comes from the matching upstream stable tag, and its commit is checked against
+         kernel.org. The patched in-tree drivers (speaker, camera) use KERNEL's own patches if
+         fixes/<fix>/kernels/<KERNEL>/patches exists, else the newest kernel's, and are only
+         rebuilt when every file those patches touch is unchanged from the version they were
+         written for (BASE). Otherwise rebuild stops and saves the upstream diff, because the
+         patches need porting first. The lid module is gated the same way on the pinctrl
+         sources it copies its struct layouts from.
+EOF
+}
+
+SELF=$(readlink -f "${BASH_SOURCE[0]}")
+ROOT=$(dirname "$SELF")
+P_POWEROFF=$ROOT/fixes/poweroff
+P_LID=$ROOT/fixes/lid
+P_EC=$ROOT/fixes/ec
+P_SOC=$ROOT/fixes/socsleep
+P_FN=$ROOT/fixes/fnkeys
+P_SP=$ROOT/fixes/speaker
+P_CAM=$ROOT/fixes/camera
+RUNNING=$(uname -r)
+ALL_FIXES=(poweroff lid ec socsleep fnkeys speaker speaker-stage-b camera)
+BUILD_FIXES=(poweroff lid speaker camera)
+MIRROR=https://github.com/gregkh/linux.git
+KORG=https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
+SRC_PATHS=(/drivers/pinctrl/qcom/pinctrl-msm.c /drivers/pinctrl/qcom/pinctrl-msm.h
+	/drivers/pinctrl/qcom/pinctrl-x1e80100.c /sound/soc/qcom/ /sound/soc/codecs/wsa884x.c
+	/include/uapi/sound/snd_ar_tokens.h /drivers/media/platform/qcom/camss/
+	/drivers/i2c/busses/i2c-qcom-cci.c /drivers/media/i2c/ov02c10.c)
+SP_STATE=/var/lib/zenbook-sp
+CAM_CONF=/etc/modules-load.d/zenbook-cam.conf
+VARIANT=
+REBOOT=()
+
+say()  { printf '%s\n' "$*"; }
+hdr()  { printf '\n== %s\n' "$*"; }
+warn() { printf '   !! %s\n' "$*"; }
+die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+need_root() { [ "$(id -u)" -eq 0 ] || die "this needs root: sudo $SELF $*"; }
+installed_kernels() {
+	local d
+	for d in /lib/modules/*/; do d=${d%/}; [ -d "$d/kernel" ] && basename "$d"; done | sort -V
+}
+vermagic() { modinfo -F vermagic "$1" 2>/dev/null | awk '{print $1}'; }
+kdir() { echo "$1/kernels/$2"; }					# FIXDIR KERNEL
+kernels_of() { ls "$1/kernels" 2>/dev/null | sort -V | tr '\n' ' '; }	# FIXDIR
+has_bundle() { [ -f "$(kdir "$1" "$2")/SHA256SUMS" ]; }		# FIXDIR KERNEL (speaker, camera)
+reload_units() { systemctl daemon-reload; }
+selinux_fix() { command -v restorecon >/dev/null && restorecon -R "$@" 2>/dev/null; true; }
+depmod_k() { [ -d "/lib/modules/$1/kernel" ] && depmod -a "$1"; true; }
+
+# ---------------------------------------------------------------------------------------
+# poweroff: zenbook_psci_poweroff.ko, per kernel in fixes/poweroff/kernels/<kernel>/
+# ---------------------------------------------------------------------------------------
+poweroff_ko() { echo "$(kdir "$P_POWEROFF" "$1")/zenbook_psci_poweroff.ko"; }
+
+poweroff_enable() {
+	local k n=0 ko d
+	for k in $(installed_kernels); do
+		ko=$(poweroff_ko "$k"); [ -f "$ko" ] || continue
+		[ "$(vermagic "$ko")" = "$k" ] || { warn "$ko is not built for $k"; continue; }
+		d=/lib/modules/$k/updates/zenbook-poweroff
+		rm -f "$d/zenbook_efi_poweroff.ko"	# leftover from the first attempt
+		install -Dm644 "$ko" "$d/zenbook_psci_poweroff.ko" && selinux_fix "$d" && depmod_k "$k"
+		say "   module installed for $k"; n=$((n + 1))
+	done
+	[ "$n" -gt 0 ] || { warn "not built for any installed kernel: zenbook-a14 rebuild $RUNNING poweroff"; return 1; }
+	printf '# Zenbook A14: power off via PSCI SYSTEM_OFF, skipping UEFI ResetSystem (zenbook-a14)\nzenbook_psci_poweroff\n' \
+		> /etc/modules-load.d/zenbook-poweroff.conf
+	selinux_fix /etc/modules-load.d/zenbook-poweroff.conf
+	if [ ! -f "$(poweroff_ko "$RUNNING")" ]; then
+		warn "not built for the running kernel $RUNNING (zenbook-a14 rebuild $RUNNING poweroff)"
+	elif [ ! -d /sys/module/zenbook_psci_poweroff ]; then
+		modprobe zenbook_psci_poweroff || return 1
+	fi
+	dmesg | grep -q 'zenbook_psci_poweroff: power-off now uses PSCI SYSTEM_OFF directly' &&
+		say "   active: power-off uses PSCI SYSTEM_OFF"
+	true
+}
+
+poweroff_disable() {
+	local d k
+	rm -f /etc/modules-load.d/zenbook-poweroff.conf
+	modprobe -r zenbook_psci_poweroff 2>/dev/null && say "   module unloaded"
+	for d in /lib/modules/*/updates/zenbook-poweroff; do
+		[ -d "$d" ] || continue
+		k=${d#/lib/modules/}; k=${k%%/*}
+		rm -rf "$d"; depmod_k "$k"; say "   removed for $k"
+	done
+	true
+}
+
+poweroff_rebuild() {	# KERNEL WORKDIR
+	local k=$1 w=$2
+	# build in a copy: kbuild's clean deletes every .ko under M=, including the bundles
+	mkdir -p "$w/poweroff" && cp "$P_POWEROFF"/{Makefile,*.c} "$w/poweroff/" || return 1
+	kbuild "$k" "$w/poweroff" "$w/poweroff.log" || return 1
+	install -Dm644 "$w/poweroff/zenbook_psci_poweroff.ko" "$(poweroff_ko "$k")"
+	[ "$(vermagic "$(poweroff_ko "$k")")" = "$k" ] || return 1
+	say "   built: $(poweroff_ko "$k")"
+}
+
+# ---------------------------------------------------------------------------------------
+# lid: zenbook_lid_fix.ko, per kernel in fixes/lid/kernels/<kernel>/ (or a NOT-NEEDED marker)
+# ---------------------------------------------------------------------------------------
+lid_ko() { echo "$(kdir "$P_LID" "$1")/zenbook_lid_fix.ko"; }
+
+lid_enable() {
+	local k n=0 ko
+	for k in $(installed_kernels); do
+		if [ -e "$(kdir "$P_LID" "$k")/NOT-NEEDED" ]; then say "   $k: fixed upstream, not needed"; continue; fi
+		ko=$(lid_ko "$k"); [ -f "$ko" ] || continue
+		[ "$(vermagic "$ko")" = "$k" ] || { warn "$ko is not built for $k"; continue; }
+		install -Dm644 "$ko" "/lib/modules/$k/extra/zenbook_lid_fix.ko" &&
+			selinux_fix "/lib/modules/$k/extra/zenbook_lid_fix.ko" && depmod_k "$k"
+		say "   module installed for $k"; n=$((n + 1))
+	done
+	if [ "$n" -eq 0 ]; then
+		rm -f /etc/modules-load.d/zenbook-lid-fix.conf
+		[ -e "$(kdir "$P_LID" "$RUNNING")/NOT-NEEDED" ] && return 0
+		warn "not built for any installed kernel: zenbook-a14 rebuild $RUNNING lid"; return 1
+	fi
+	printf '# Zenbook A14: lid switch dual-edge fix for 7.3 (zenbook-a14)\nzenbook_lid_fix\n' \
+		> /etc/modules-load.d/zenbook-lid-fix.conf
+	selinux_fix /etc/modules-load.d/zenbook-lid-fix.conf
+	if [ -f "$(lid_ko "$RUNNING")" ] && [ ! -d /sys/module/zenbook_lid_fix ]; then
+		modprobe zenbook_lid_fix || { dmesg | grep zenbook_lid_fix | tail -n 3; return 1; }
+	elif [ ! -f "$(lid_ko "$RUNNING")" ] && [ ! -e "$(kdir "$P_LID" "$RUNNING")/NOT-NEEDED" ]; then
+		warn "not built for the running kernel $RUNNING (zenbook-a14 rebuild $RUNNING lid)"
+	fi
+	dmesg | grep zenbook_lid_fix | tail -n 1 | sed 's/^/   /'
+	true
+}
+
+lid_disable() {
+	local f k
+	rm -f /etc/modules-load.d/zenbook-lid-fix.conf
+	modprobe -r zenbook_lid_fix 2>/dev/null && say "   module unloaded (stock 7.3 lid behaviour)"
+	for f in /lib/modules/*/extra/zenbook_lid_fix.ko; do
+		[ -f "$f" ] || continue
+		k=${f#/lib/modules/}; k=${k%%/*}
+		rm -f "$f"; depmod_k "$k"; say "   removed for $k"
+	done
+	true
+}
+
+lid_rebuild() {	# KERNEL WORKDIR SRC
+	local k=$1 w=$2 src=$3 ref=$P_LID/module/LAYOUT-SOURCES base f h now bad=()
+	rm -f "$(kdir "$P_LID" "$k")/NOT-NEEDED"
+	if grep -q 'wakeirq_dual_edge_errata = true' "$src/drivers/pinctrl/qcom/pinctrl-x1e80100.c"; then
+		mkdir -p "$(kdir "$P_LID" "$k")"; touch "$(kdir "$P_LID" "$k")/NOT-NEEDED"
+		say "   upstream sets wakeirq_dual_edge_errata in $k: the lid fix is not needed any more"
+		return 0
+	fi
+	base=$(sed -n 's/^# base: //p' "$ref")
+	while read -r h f; do
+		case $h in ''|'#'*) continue ;; esac
+		now=$(git -C "$src" hash-object "$f" 2>/dev/null)
+		[ "$now" = "$h" ] || bad+=("$f")
+	done < "$ref"
+	if [ "${#bad[@]}" -gt 0 ]; then
+		save_upstream_diff "$base" "$src" "$w/lid-upstream.diff" "${bad[@]}"
+		warn "pinctrl changed since $base: ${bad[*]}"
+		warn "review the struct copies in $P_LID/module/zenbook_lid_fix.c against $w/lid-upstream.diff,"
+		warn "then put the new blob ids (git hash-object) into $ref"
+		return 1
+	fi
+	mkdir -p "$w/lid" && cp "$P_LID"/module/{Makefile,*.c} "$w/lid/" || return 1
+	kbuild "$k" "$w/lid" "$w/lid.log" || return 1
+	install -Dm644 "$w/lid/zenbook_lid_fix.ko" "$(lid_ko "$k")"
+	[ "$(vermagic "$(lid_ko "$k")")" = "$k" ] || return 1
+	say "   pinctrl layouts unchanged since $base; built: $(lid_ko "$k")"
+}
+
+# ---------------------------------------------------------------------------------------
+# ec: zenbook-a14-ec + two systemd units (kernel independent)
+# ---------------------------------------------------------------------------------------
+ec_enable() {
+	local u
+	install -Dm755 "$P_EC/zenbook-a14-ec" /usr/local/sbin/zenbook-a14-ec || return 1
+	for u in zenbook-a14-ec-sleep.service zenbook-a14-ec-temp.service; do
+		install -Dm644 "$P_EC/install/$u" "/etc/systemd/system/$u" || return 1
+	done
+	selinux_fix /usr/local/sbin/zenbook-a14-ec /etc/systemd/system/zenbook-a14-ec-sleep.service \
+		/etc/systemd/system/zenbook-a14-ec-temp.service
+	reload_units
+	systemctl enable -q zenbook-a14-ec-sleep.service zenbook-a14-ec-temp.service || return 1
+	systemctl restart zenbook-a14-ec-temp.service || return 1
+	say "   temperature service running, suspend unit enabled"
+}
+
+ec_disable() {
+	systemctl disable -q --now zenbook-a14-ec-temp.service 2>/dev/null
+	systemctl disable -q zenbook-a14-ec-sleep.service 2>/dev/null
+	rm -f /etc/systemd/system/zenbook-a14-ec-sleep.service /etc/systemd/system/zenbook-a14-ec-temp.service \
+		/usr/local/sbin/zenbook-a14-ec
+	rm -rf /var/lib/zenbook-a14-ec /run/zenbook-a14-ec
+	reload_units
+	say "   removed (EC has 75 degC again: fan on, as at boot)"
+}
+
+# ---------------------------------------------------------------------------------------
+# socsleep: zenbook-a14-socsleep + two systemd units (kernel independent)
+# ---------------------------------------------------------------------------------------
+socsleep_enable() {
+	local u
+	install -Dm755 "$P_SOC/zenbook-a14-socsleep" /usr/local/sbin/zenbook-a14-socsleep || return 1
+	for u in zenbook-a14-socsleep.service zenbook-a14-socsleep-sleep.service; do
+		install -Dm644 "$P_SOC/install/$u" "/etc/systemd/system/$u" || return 1
+	done
+	selinux_fix /usr/local/sbin/zenbook-a14-socsleep /etc/systemd/system/zenbook-a14-socsleep.service \
+		/etc/systemd/system/zenbook-a14-socsleep-sleep.service
+	reload_units
+	systemctl enable -q zenbook-a14-socsleep.service zenbook-a14-socsleep-sleep.service || return 1
+	systemctl restart zenbook-a14-socsleep.service || return 1
+	say "   boot unit started (journalctl -t zenbook-a14-socsleep), suspend unit enabled"
+}
+
+socsleep_disable() {
+	systemctl disable -q --now zenbook-a14-socsleep.service zenbook-a14-socsleep-sleep.service 2>/dev/null
+	rm -f /etc/systemd/system/zenbook-a14-socsleep.service /etc/systemd/system/zenbook-a14-socsleep-sleep.service \
+		/usr/local/sbin/zenbook-a14-socsleep
+	rm -rf /run/zenbook-a14-socsleep
+	reload_units
+	echo enabled > /sys/devices/platform/soc@0/a400000.usb/power/wakeup 2>/dev/null
+	echo enabled > /sys/devices/platform/gpio-keys/power/wakeup 2>/dev/null
+	say "   removed, USB and lid wakeup back on (sync_state forced this boot stays until reboot)"
+	REBOOT+=(socsleep)
+}
+
+# ---------------------------------------------------------------------------------------
+# fnkeys: asus-fnkeys + unit (kernel independent)
+# ---------------------------------------------------------------------------------------
+fnkeys_enable() {
+	install -Dm755 "$P_FN/asus-fnkeys" /usr/local/sbin/asus-fnkeys || return 1
+	install -Dm644 "$P_FN/asus-fnkeys.service" /etc/systemd/system/asus-fnkeys.service || return 1
+	selinux_fix /usr/local/sbin/asus-fnkeys /etc/systemd/system/asus-fnkeys.service
+	rm -f /var/lib/asus-fnkeys/fn-lock		# Fn lock is not reachable from the keyboard
+	reload_units
+	systemctl enable -q asus-fnkeys.service && systemctl restart asus-fnkeys.service || return 1
+	say "   running"
+}
+
+fnkeys_disable() {
+	systemctl disable -q --now asus-fnkeys.service 2>/dev/null
+	rm -f /usr/local/sbin/asus-fnkeys /etc/systemd/system/asus-fnkeys.service
+	rm -rf /var/lib/asus-fnkeys
+	reload_units
+	say "   removed"
+}
+
+# ---------------------------------------------------------------------------------------
+# speaker / speaker-stage-b: fixes/speaker/install/{install.sh,stageB/*.sh,uninstall.sh}, with
+# the patched modules for each kernel in fixes/speaker/kernels/<kernel>/
+# ---------------------------------------------------------------------------------------
+speaker_enable() {
+	has_bundle "$P_SP" "$RUNNING" ||
+		{ warn "no bundle for $RUNNING (have: $(kernels_of "$P_SP")): zenbook-a14 rebuild $RUNNING speaker"; return 1; }
+	if [ -e "$SP_STATE/installed" ]; then
+		if [ -d "/lib/modules/$RUNNING/updates/zenbook-sp" ]; then
+			say "   already enabled for $RUNNING (variant $(cat "$SP_STATE/variant" 2>/dev/null))"; return 0
+		fi
+		sh "$P_SP/install/install.sh" || return 1
+	else
+		case $VARIANT in
+		ftm|test|production) sh "$P_SP/install/install.sh" "$VARIANT" || return 1 ;;
+		*) warn "first install: choose --variant ftm|test|production (see $P_SP/README.md)"; return 1 ;;
+		esac
+	fi
+	REBOOT+=(speaker)
+}
+
+speaker_stage_b_enable() {
+	[ -e "$SP_STATE/installed" ] || { warn "needs speaker (stage A) first"; return 1; }
+	[ -f "$(kdir "$P_SP" "$RUNNING")/stageB/snd-soc-x1e80100.ko" ] ||
+		{ warn "no stage B bundle for $RUNNING: zenbook-a14 rebuild $RUNNING speaker"; return 1; }
+	if [ -e "$SP_STATE/stageB" ] && [ -z "$VARIANT" ]; then
+		say "   already enabled ($(cat "$SP_STATE/variant" 2>/dev/null))"; return 0
+	fi
+	sh "$P_SP/install/stageB/stageB-enable.sh" ${VARIANT:+"$VARIANT"} || return 1
+	REBOOT+=(speaker-stage-b)
+}
+
+speaker_stage_b_disable() {
+	[ -e "$SP_STATE/stageB" ] || { say "   not enabled"; return 0; }
+	sh "$P_SP/install/stageB/stageB-disable.sh" || return 1
+	REBOOT+=(speaker-stage-b)
+}
+
+speaker_disable() {
+	speaker_stage_b_disable >/dev/null || return 1
+	if [ -e "$SP_STATE/installed" ] || compgen -G '/lib/modules/*/updates/zenbook-sp' >/dev/null; then
+		sh "$P_SP/install/uninstall.sh" || return 1
+		REBOOT+=(speaker)
+	else
+		say "   not enabled"
+	fi
+}
+
+# ---------------------------------------------------------------------------------------
+# camera: fixes/camera/install/camera-{enable,disable}.sh, with the patched modules for each
+# kernel in fixes/camera/kernels/<kernel>/
+# ---------------------------------------------------------------------------------------
+camera_enable() {
+	has_bundle "$P_CAM" "$RUNNING" ||
+		{ warn "no bundle for $RUNNING (have: $(kernels_of "$P_CAM")): zenbook-a14 rebuild $RUNNING camera"; return 1; }
+	sh "$P_CAM/install/camera-enable.sh" || return 1
+	REBOOT+=(camera)
+}
+
+camera_disable() {
+	local d k was=0
+	[ -e "$CAM_CONF" ] && was=1
+	sh "$P_CAM/install/camera-disable.sh" >/dev/null 2>&1
+	rm -f "$CAM_CONF" /etc/udev/rules.d/90-zenbook-a14-camera-led.rules
+	for d in /lib/modules/*/updates/zenbook-cam; do
+		[ -d "$d" ] || continue
+		k=${d#/lib/modules/}; k=${k%%/*}
+		rm -rf "$d"; depmod_k "$k"; was=1
+	done
+	udevadm control --reload 2>/dev/null
+	if [ "$was" -eq 1 ]; then say "   removed"; REBOOT+=(camera); else say "   not enabled"; fi
+}
+
+# ---------------------------------------------------------------------------------------
+# rebuild helpers: upstream source, patch gate, vanilla-vs-Fedora check, bundle update
+# ---------------------------------------------------------------------------------------
+CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/zenbook-a14
+
+kver_tag() {	# 7.3.4-300.fc45.aarch64 -> v7.3.4, 7.4.0-... -> v7.4
+	local v=${1%%-*}
+	case $v in
+	*.*.0) echo "v${v%.0}" ;;
+	[0-9]*.[0-9]*.[0-9]*) echo "v$v" ;;
+	*) return 1 ;;
+	esac
+}
+
+fetch_src() {	# TAG -> directory with SRC_PATHS checked out (cached)
+	local tag=$1 d have want
+	[ -n "$tag" ] || return 1
+	d=$CACHE/src/$tag
+	if [ ! -e "$d.ok" ]; then
+		rm -rf -- "$d"; mkdir -p "$CACHE/src"
+		say "   fetching $tag (sparse, from the GitHub stable mirror)" >&2
+		git clone --quiet --depth 1 --filter=blob:none --no-checkout --branch "$tag" "$MIRROR" "$d" 2>&1 |
+			grep -vE 'not a commit|advice|detached' >&2
+		have=$(git -C "$d" rev-parse HEAD 2>/dev/null)
+		want=$(git ls-remote "$KORG" "refs/tags/$tag^{}" 2>/dev/null | cut -f1)
+		[ -n "$have" ] && [ "$have" = "$want" ] ||
+			{ say "   mirror $tag is ${have:-missing}, kernel.org says ${want:-unreachable}" >&2; return 1; }
+		git -C "$d" sparse-checkout set --no-cone "${SRC_PATHS[@]}" >/dev/null 2>&1 &&
+			git -C "$d" checkout --quiet 2>/dev/null || return 1
+		say "   $tag = $have (matches kernel.org)" >&2
+		touch "$d.ok"
+	fi
+	echo "$d"
+}
+
+# "file base-blob" for the first patch touching each file
+patch_bases() {
+	awk '/^diff --git /{f=substr($3,3)} /^index /{split($2,a,"\\.\\."); if(!(f in s)){s[f]=1; print f, a[1]}}' "$@"
+}
+
+gate_patches() {	# SRC PATCH... ; sets GATE_BAD to the files that changed upstream
+	local src=$1 f pre now; shift
+	GATE_BAD=()
+	while read -r f pre; do
+		now=$(git -C "$src" hash-object "$f" 2>/dev/null)
+		[ "${now:0:${#pre}}" = "$pre" ] || GATE_BAD+=("$f")
+	done < <(patch_bases "$@")
+	[ "${#GATE_BAD[@]}" -eq 0 ]
+}
+
+save_upstream_diff() {	# BASE-TAG NEW-SRC OUT FILE...
+	local base=$1 new=$2 out=$3 old f; shift 3
+	old=$(fetch_src "$base") || { warn "could not fetch $base for the diff"; return 0; }
+	: > "$out"
+	for f; do diff -u "$old/$f" "$new/$f" --label "$base/$f" --label "new/$f" >> "$out"; done
+	say "   upstream changes since $base: $out ($(grep -c '^@@' "$out") hunks)"
+}
+
+same_code() {	# BUILT.ko FEDORA.ko[.xz]: identical .text/.data/.init.text/.exit.text?
+	local a=$1 b=$2 t s rc=0
+	t=$(mktemp -d)
+	case $b in *.xz) xz -dc "$b" > "$t/f.ko" ;; *) cp "$b" "$t/f.ko" ;; esac
+	for s in .text .data .init.text .exit.text; do
+		rm -f "$t/a" "$t/b"		# a missing section must not compare a stale file
+		objcopy -O binary --only-section="$s" "$a" "$t/a" 2>/dev/null
+		objcopy -O binary --only-section="$s" "$t/f.ko" "$t/b" 2>/dev/null
+		cmp -s "$t/a" "$t/b" || { say "      $(basename "$a"): $s differs from Fedora's"; rc=1; }
+	done
+	rm -rf -- "$t"
+	return $rc
+}
+
+fedora_ko() {	# KERNEL relative/path/name -> Fedora's shipped module
+	ls "/lib/modules/$1/kernel/$2.ko"* 2>/dev/null | head -n1
+}
+
+kbuild() {	# KERNEL DIR LOG
+	make -C "/usr/src/kernels/$1" M="$2" modules >"$3" 2>&1 || { tail -n 20 "$3"; return 1; }
+}
+
+src_tree() {	# DIR PATCH...: make DIR a git repo (so git apply stays inside it), apply patches
+	local d=$1 p; shift
+	git -C "$d" init -q || return 1
+	for p; do
+		( cd "$d" && git apply --whitespace=nowarn "$p" ) || { say "      $(basename "$p") does not apply"; return 1; }
+	done
+}
+
+kernel_sums() {	# KERNELDIR: SHA256SUMS over the modules it holds (what the installers verify)
+	( cd "$1" && shopt -s nullglob && f=(./modules/*.ko ./stageB/*.ko) && [ "${#f[@]}" -gt 0 ] &&
+		sha256sum "${f[@]}" > SHA256SUMS )
+}
+
+patch_source() {	# FIXDIR KERNEL -> kernel dir whose patches/ + BASE to use for KERNEL:
+	# KERNEL's own (ported by hand, or built before), else the newest kernel that has patches
+	local d
+	if [ -d "$(kdir "$1" "$2")/patches" ]; then kdir "$1" "$2"; return 0; fi
+	d=$(ls -d "$1"/kernels/*/patches 2>/dev/null | sort -V | tail -n1)
+	[ -n "$d" ] && dirname "$d"
+}
+
+take_patches() {	# FROM TO: give a new kernel dir its copy of the patches it was built from
+	[ "$1" = "$2" ] && return 0
+	mkdir -p "$2/patches" && cp "$1"/patches/*.patch "$2/patches/" && cp "$1/BASE" "$2/BASE"
+}
+
+# --- speaker: 4 patched in-tree modules (stage A: all patches but 0014; stage B: all) + overlay
+sp_tree() {	# SRC DIR PATCH...
+	local src=$1 d=$2; shift 2
+	mkdir -p "$d/sound/soc/codecs" "$d/sound/soc/qcom" "$d/include/uapi/sound" || return 1
+	cp "$src/sound/soc/codecs/wsa884x.c" "$d/sound/soc/codecs/"
+	cp -r "$src/sound/soc/qcom/." "$d/sound/soc/qcom/"
+	cp "$src/include/uapi/sound/snd_ar_tokens.h" "$d/include/uapi/sound/"
+	src_tree "$d" "$@" || return 1
+	printf 'obj-m += sound/soc/codecs/ sound/soc/qcom/\n' > "$d/Kbuild"
+	printf 'obj-m += snd-soc-wsa884x.o\nsnd-soc-wsa884x-y := wsa884x.o\n' > "$d/sound/soc/codecs/Kbuild"
+	printf 'obj-m += snd-soc-x1e80100.o qdsp6/\nsnd-soc-x1e80100-y := x1e80100.o\n' > "$d/sound/soc/qcom/Kbuild"
+	printf 'obj-m += snd-q6apm.o q6apm-dai.o\nsnd-q6apm-y := q6apm.o audioreach.o topology.o\n' \
+		> "$d/sound/soc/qcom/qdsp6/Kbuild"
+}
+SP_MODS=(sound/soc/codecs/snd-soc-wsa884x sound/soc/qcom/snd-soc-x1e80100
+	sound/soc/qcom/qdsp6/snd-q6apm sound/soc/qcom/qdsp6/q6apm-dai)
+
+sp_build() {	# KERNEL WORKDIR SRC PATCHDIR -> WORKDIR/sp-{vanilla,a,b,overlay}; no bundle change
+	local k=$1 w=$2 src=$3 from=$4 m fk p a=() b=()
+	for p in "$from"/patches/*.patch; do
+		b+=("$p"); case $(basename "$p") in 0014-*) ;; *) a+=("$p") ;; esac
+	done
+	say "   vanilla build, compared with Fedora's modules"
+	sp_tree "$src" "$w/sp-vanilla" && kbuild "$k" "$w/sp-vanilla" "$w/sp-vanilla.log" || return 1
+	for m in "${SP_MODS[@]}"; do
+		fk=$(fedora_ko "$k" "$m"); [ -n "$fk" ] || { say "      Fedora has no $m.ko"; return 1; }
+		same_code "$w/sp-vanilla/$m.ko" "$fk" || { warn "Fedora's $k differs from upstream: not safe to replace"; return 1; }
+	done
+	say "   stage A (${#a[@]} patches), stage B (${#b[@]}), overlay module"
+	sp_tree "$src" "$w/sp-a" "${a[@]}" && kbuild "$k" "$w/sp-a" "$w/sp-a.log" || return 1
+	sp_tree "$src" "$w/sp-b" "${b[@]}" && kbuild "$k" "$w/sp-b" "$w/sp-b.log" || return 1
+	mkdir -p "$w/sp-overlay" && cp "$P_SP"/overlay-module/{Kbuild,*.c,*.h} "$w/sp-overlay/" &&
+		kbuild "$k" "$w/sp-overlay" "$w/sp-overlay.log" || return 1
+	modinfo -F parm "$w/sp-b/sound/soc/qcom/snd-soc-x1e80100.ko" | grep -q speaker_protection ||
+		{ say "      stage B machine driver lacks speaker_protection"; return 1; }
+	for m in "${SP_MODS[@]}"; do [ "$(vermagic "$w/sp-a/$m.ko")" = "$k" ] || return 1; done
+}
+
+speaker_rebuild() {	# KERNEL WORKDIR SRC
+	local k=$1 w=$2 src=$3 m base from out
+	out=$(kdir "$P_SP" "$k")
+	from=$(patch_source "$P_SP" "$k") || { warn "no patches in $P_SP/kernels/*/patches"; return 1; }
+	base=$(cat "$from/BASE")
+	say "   patches from $(basename "$from") (base $base)"
+	if ! gate_patches "$src" "$from"/patches/*.patch; then
+		warn "changed upstream since $base: ${GATE_BAD[*]}"
+		save_upstream_diff "$base" "$src" "$w/speaker-upstream.diff" "${GATE_BAD[@]}"
+		warn "port the patches to $(kver_tag "$k") and review them (see $P_SP/README.md): put them in"
+		warn "$out/patches/ with the new base tag in $out/BASE, then rebuild"
+		return 1
+	fi
+	say "   all patched files unchanged since $base"
+	sp_build "$k" "$w" "$src" "$from" || return 1
+	mkdir -p "$out/modules" "$out/stageB" && take_patches "$from" "$out" || return 1
+	for m in "${SP_MODS[@]}"; do install -m644 "$w/sp-a/$m.ko" "$out/modules/"; done
+	install -m644 "$w/sp-overlay/zenbook_sp_overlay.ko" "$out/modules/"
+	install -m644 "$w/sp-b/sound/soc/qcom/snd-soc-x1e80100.ko" "$out/stageB/"
+	kernel_sums "$out" || return 1
+	say "   bundle: $out"
+	say "   (commit it once verified: git -C $ROOT add ${out#"$ROOT"/} && git -C $ROOT commit)"
+}
+
+# --- camera: 3 patched in-tree modules + overlay
+cam_tree() {	# SRC DIR PATCH...
+	local src=$1 d=$2; shift 2
+	mkdir -p "$d/drivers/media/platform/qcom" "$d/drivers/i2c/busses" "$d/drivers/media/i2c" || return 1
+	cp -r "$src/drivers/media/platform/qcom/camss" "$d/drivers/media/platform/qcom/"
+	cp "$src/drivers/i2c/busses/i2c-qcom-cci.c" "$d/drivers/i2c/busses/"
+	cp "$src/drivers/media/i2c/ov02c10.c" "$d/drivers/media/i2c/"
+	src_tree "$d" "$@" || return 1
+	printf 'obj-m += drivers/media/platform/qcom/camss/ drivers/i2c/busses/ drivers/media/i2c/\n' > "$d/Kbuild"
+	printf 'obj-m += i2c-qcom-cci.o\n' > "$d/drivers/i2c/busses/Kbuild"
+	printf 'obj-m += ov02c10.o\n' > "$d/drivers/media/i2c/Kbuild"
+}
+CAM_MODS=(drivers/media/platform/qcom/camss/qcom-camss drivers/i2c/busses/i2c-qcom-cci drivers/media/i2c/ov02c10)
+
+cam_build() {	# KERNEL WORKDIR SRC PATCHDIR -> WORKDIR/cam-{vanilla,patched,overlay}; no bundle change
+	local k=$1 w=$2 src=$3 from=$4 m fk
+	say "   vanilla build, compared with Fedora's modules"
+	cam_tree "$src" "$w/cam-vanilla" && kbuild "$k" "$w/cam-vanilla" "$w/cam-vanilla.log" || return 1
+	for m in "${CAM_MODS[@]}"; do
+		fk=$(fedora_ko "$k" "$m"); [ -n "$fk" ] || { say "      Fedora has no $m.ko"; return 1; }
+		same_code "$w/cam-vanilla/$m.ko" "$fk" || { warn "Fedora's $k differs from upstream: not safe to replace"; return 1; }
+	done
+	say "   patched build, overlay module"
+	cam_tree "$src" "$w/cam-patched" "$from"/patches/*.patch && kbuild "$k" "$w/cam-patched" "$w/cam-patched.log" || return 1
+	mkdir -p "$w/cam-overlay" && cp "$P_CAM"/overlay-module/{Kbuild,*.c,*.h} "$w/cam-overlay/" &&
+		kbuild "$k" "$w/cam-overlay" "$w/cam-overlay.log" || return 1
+	for m in "${CAM_MODS[@]}"; do [ "$(vermagic "$w/cam-patched/$m.ko")" = "$k" ] || return 1; done
+}
+
+camera_rebuild() {	# KERNEL WORKDIR SRC
+	local k=$1 w=$2 src=$3 m base from out
+	out=$(kdir "$P_CAM" "$k")
+	from=$(patch_source "$P_CAM" "$k") || { warn "no patches in $P_CAM/kernels/*/patches"; return 1; }
+	base=$(cat "$from/BASE")
+	say "   patches from $(basename "$from") (base $base)"
+	if ! gate_patches "$src" "$from"/patches/*.patch; then
+		warn "changed upstream since $base: ${GATE_BAD[*]}"
+		save_upstream_diff "$base" "$src" "$w/camera-upstream.diff" "${GATE_BAD[@]}"
+		warn "port the patches to $(kver_tag "$k") (see $P_CAM/README.md): put them in"
+		warn "$out/patches/ with the new base tag in $out/BASE, then rebuild"
+		return 1
+	fi
+	say "   all patched files unchanged since $base"
+	cam_build "$k" "$w" "$src" "$from" || return 1
+	mkdir -p "$out/modules" && take_patches "$from" "$out" || return 1
+	for m in "${CAM_MODS[@]}"; do install -m644 "$w/cam-patched/$m.ko" "$out/modules/"; done
+	install -m644 "$w/cam-overlay/zenbook_cam_overlay.ko" "$out/modules/"
+	kernel_sums "$out" || return 1
+	say "   bundle: $out: try it with sudo $P_CAM/install/camera-test.sh before enabling"
+}
+
+# ---------------------------------------------------------------------------------------
+# commands
+# ---------------------------------------------------------------------------------------
+fn_name() { echo "${1//-/_}"; }
+
+valid_fix() { local f; for f in "${ALL_FIXES[@]}"; do [ "$f" = "$1" ] && return 0; done; return 1; }
+
+default_enable_set() {
+	echo poweroff lid ec socsleep fnkeys
+	[ -e "$SP_STATE/installed" ] && echo speaker
+	[ -e "$SP_STATE/stageB" ] && echo speaker-stage-b
+	[ -e "$CAM_CONF" ] && echo camera
+}
+
+run_fixes() {	# enable|disable FIX...
+	local action=$1 f ok=() failed=(); shift
+	for f; do
+		hdr "$action $f"
+		if "$(fn_name "$f")_$action"; then ok+=("$f"); else failed+=("$f"); warn "$f: $action FAILED"; fi
+	done
+	hdr "summary"
+	[ "${#ok[@]}" -eq 0 ] || say "   ok: ${ok[*]}"
+	[ "${#failed[@]}" -eq 0 ] || say "   FAILED: ${failed[*]}"
+	[ "${#REBOOT[@]}" -eq 0 ] || say "   reboot to finish (${REBOOT[*]}): sudo systemctl reboot"
+	[ "${#failed[@]}" -eq 0 ]
+}
+
+cmd_enable() {
+	need_root enable
+	local fixes=("$@")
+	[ "${#fixes[@]}" -gt 0 ] || read -ra fixes <<< "$(default_enable_set | tr '\n' ' ')"
+	run_fixes enable "${fixes[@]}"
+}
+
+cmd_disable() {
+	need_root disable
+	local fixes=("$@") i rev=()
+	[ "${#fixes[@]}" -gt 0 ] || fixes=("${ALL_FIXES[@]}")
+	for ((i = ${#ALL_FIXES[@]} - 1; i >= 0; i--)); do	# reverse of enable order
+		[[ " ${fixes[*]} " == *" ${ALL_FIXES[i]} "* ]] && rev+=("${ALL_FIXES[i]}")
+	done
+	# speaker already undoes stage B
+	[[ " ${rev[*]} " == *" speaker "* ]] && rev=("${rev[@]/speaker-stage-b}") && read -ra rev <<< "${rev[*]}"
+	run_fixes disable "${rev[@]}"
+}
+
+cmd_rebuild() {
+	[ "$(id -u)" -ne 0 ] || die "run rebuild as your user, without sudo (it writes into $ROOT)"
+	local k="" fixes=() f tag src w ok=() failed=()
+	for f; do case $f in [0-9]*.*) k=$f ;; *) fixes+=("$f") ;; esac; done
+	[ -n "$k" ] || k=$(ls /usr/src/kernels 2>/dev/null | sort -V | tail -n1)
+	[ -n "$k" ] && [ -d "/usr/src/kernels/$k" ] || die "no kernel-devel for ${k:-any kernel}: sudo dnf install kernel-devel-$k"
+	[ -d "/lib/modules/$k/kernel" ] || die "kernel $k is not installed (sudo dnf install kernel-$k)"
+	[ "${#fixes[@]}" -gt 0 ] || fixes=("${BUILD_FIXES[@]}")
+	for f in "${fixes[@]}"; do
+		case $f in poweroff|lid|speaker|camera) ;; *) die "rebuild: $f has nothing to build (only ${BUILD_FIXES[*]})" ;; esac
+	done
+	tag=$(kver_tag "$k") || die "cannot map $k to an upstream tag"
+	say "rebuilding for $k (upstream $tag): ${fixes[*]}"
+	w=$CACHE/work/$k
+	rm -rf -- "$w"; mkdir -p "$w"
+	src=$(fetch_src "$tag") || die "could not fetch $tag"
+	for f in "${fixes[@]}"; do
+		hdr "rebuild $f"
+		if "${f}_rebuild" "$k" "$w" "$src"; then ok+=("$f"); else failed+=("$f"); warn "$f: not rebuilt (logs in $w)"; fi
+	done
+	hdr "summary for $k"
+	[ "${#ok[@]}" -eq 0 ] || say "   built: ${ok[*]}"
+	[ "${#failed[@]}" -eq 0 ] || say "   NOT built: ${failed[*]}"
+	if [ "$k" = "$RUNNING" ]; then
+		say "   next: sudo $SELF enable"
+	else
+		say "   next: sudo $SELF enable    (installs poweroff/lid for $k now; speaker/camera"
+		say "         install once $k is running: reboot into it and run enable again)"
+	fi
+	[ "${#failed[@]}" -eq 0 ]
+}
+
+cmd_status() {
+	local k built inst f
+	say "running $RUNNING; installed kernels: $(installed_kernels | tr '\n' ' ')"
+	hdr "poweroff"
+	built=$(kernels_of "$P_POWEROFF")
+	inst=$(ls -d /lib/modules/*/updates/zenbook-poweroff 2>/dev/null | cut -d/ -f4 | tr '\n' ' ')
+	say "   boot: $([ -e /etc/modules-load.d/zenbook-poweroff.conf ] && echo on || echo off)  loaded: $([ -d /sys/module/zenbook_psci_poweroff ] && echo yes || echo no)"
+	say "   built for: ${built:-none}  installed for: ${inst:-none}"
+	hdr "lid"
+	built=$(kernels_of "$P_LID")
+	inst=$(ls /lib/modules/*/extra/zenbook_lid_fix.ko 2>/dev/null | cut -d/ -f4 | tr '\n' ' ')
+	say "   boot: $([ -e /etc/modules-load.d/zenbook-lid-fix.conf ] && echo on || echo off)  loaded: $([ -d /sys/module/zenbook_lid_fix ] && echo yes || echo no)"
+	say "   built for: ${built:-none}  installed for: ${inst:-none}"
+	hdr "ec"
+	say "   temperature service: $(systemctl is-active zenbook-a14-ec-temp.service 2>/dev/null)  suspend unit: $(systemctl is-enabled zenbook-a14-ec-sleep.service 2>/dev/null)"
+	[ -f /usr/local/sbin/zenbook-a14-ec ] && ! cmp -s /usr/local/sbin/zenbook-a14-ec "$P_EC/zenbook-a14-ec" &&
+		say "   installed copy differs from $P_EC (sudo zenbook-a14 enable ec)"
+	[ "$(id -u)" -eq 0 ] && [ -x /usr/local/sbin/zenbook-a14-ec ] && /usr/local/sbin/zenbook-a14-ec status 2>/dev/null | sed -n '2,3p'
+	hdr "socsleep"
+	say "   boot unit: $(systemctl is-enabled zenbook-a14-socsleep.service 2>/dev/null)/$(systemctl is-active zenbook-a14-socsleep.service 2>/dev/null)  suspend unit: $(systemctl is-enabled zenbook-a14-socsleep-sleep.service 2>/dev/null)"
+	[ -f /usr/local/sbin/zenbook-a14-socsleep ] && ! cmp -s /usr/local/sbin/zenbook-a14-socsleep "$P_SOC/zenbook-a14-socsleep" &&
+		say "   installed copy differs from $P_SOC (sudo zenbook-a14 enable socsleep)"
+	python3 -I "$P_SOC/zenbook-a14-socsleep" status 2>/dev/null
+	hdr "fnkeys"
+	say "   service: $(systemctl is-active asus-fnkeys.service 2>/dev/null)  keyboard backlight level: $(cat /var/lib/asus-fnkeys/kbd-level 2>/dev/null || echo -)"
+	[ -f /usr/local/sbin/asus-fnkeys ] && ! cmp -s /usr/local/sbin/asus-fnkeys "$P_FN/asus-fnkeys" &&
+		say "   installed copy differs from $P_FN (sudo zenbook-a14 enable fnkeys)"
+	hdr "speaker"
+	say "   bundles for: $(kernels_of "$P_SP")$(has_bundle "$P_SP" "$RUNNING" || echo " (none for the running kernel)")"
+	if [ -e "$SP_STATE/installed" ]; then
+		say "   installed: variant $(cat "$SP_STATE/variant" 2>/dev/null), stage B $([ -e "$SP_STATE/stageB" ] && echo ON || echo off)"
+		say "   modules for: $(ls -d /lib/modules/*/updates/zenbook-sp 2>/dev/null | cut -d/ -f4 | tr '\n' ' ')"
+		say "   V/I overlay applied this boot: $([ -d /sys/firmware/devicetree/base/sound/wsa-vi-dai-link ] && echo yes || echo no)"
+	else
+		say "   not installed (stock audio, volume ceiling in place)"
+	fi
+	hdr "camera"
+	say "   bundles for: $(kernels_of "$P_CAM")$(has_bundle "$P_CAM" "$RUNNING" || echo " (none for the running kernel)")"
+	say "   boot: $([ -e "$CAM_CONF" ] && echo on || echo off)  overlay loaded: $([ -d /sys/module/zenbook_cam_overlay ] && echo yes || echo no)"
+	inst=$(ls -d /lib/modules/*/updates/zenbook-cam 2>/dev/null | cut -d/ -f4 | tr '\n' ' ')
+	[ -z "$inst" ] || say "   modules for: $inst"
+}
+
+main() {
+	local cmd=${1:-} args=() f
+	[ -n "$cmd" ] || { usage; exit 1; }
+	shift
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--variant) VARIANT=${2:-}; shift 2 || die "--variant needs a value" ;;
+		--variant=*) VARIANT=${1#*=}; shift ;;
+		-h|--help) usage; exit 0 ;;
+		*) args+=("$1"); shift ;;
+		esac
+	done
+	case $cmd in
+	enable|disable)
+		for f in "${args[@]}"; do valid_fix "$f" || die "unknown fix '$f' (${ALL_FIXES[*]})"; done
+		"cmd_$cmd" "${args[@]}" ;;
+	rebuild) cmd_rebuild "${args[@]}" ;;
+	status) cmd_status ;;
+	-h|--help|help) usage ;;
+	*) usage; exit 1 ;;
+	esac
+}
+
+[ "${BASH_SOURCE[0]}" != "$0" ] || main "$@"

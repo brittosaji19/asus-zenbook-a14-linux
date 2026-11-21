@@ -1,0 +1,13 @@
+[Unit]
+Description=Zenbook A14: let the SoC reach deep sleep (force stuck sync_state, multiport USB wakeup off)
+Documentation=file:///home/brittosaji/playground/zenbook-a14/fixes/socsleep/README.md
+
+[Service]
+# exec, not oneshot: boot doesn't wait while it waits (up to 2 min) for the GPU to set up its GMU
+Type=exec
+RemainAfterExit=yes
+SyslogIdentifier=zenbook-a14-socsleep
+ExecStart=/usr/local/sbin/zenbook-a14-socsleep boot
+
+[Install]
+WantedBy=multi-user.target

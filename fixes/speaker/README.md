@@ -1,6 +1,6 @@
 # Zenbook A14 (UX3407QA) DSP speaker protection — work in progress
 
-> Managed by ../zenbook-a14/zenbook-a14 (enable / disable / rebuild for a new kernel); see its README.
+> Managed by `../../zenbook-a14` (enable / disable / rebuild for a new kernel); see `../../README.md`.
 
 A port of [x1e-speakers](https://github.com/justririll/x1e-speakers) (an experimental project for the
 Vivobook S15) to the ASUS Zenbook A14 UX3407QA (X1P42100), running Fedora 45 kernel
@@ -27,7 +27,7 @@ patches carry over unchanged (only line offsets moved). **0005 was re-ported by 
 adds its own fix for the module-config blob over-read, but it reads the blob size the other way
 (see "What was verified"). Unpatched, 7.3.4 would reject the SP calibration blob. It is checked
 offline but has not been booted on 7.3.4 yet. Speaker protection is not installed right now, so
-this is a first install (`sudo ../zenbook-a14/zenbook-a14 enable speaker --variant <V>`, then
+this is a first install (`sudo ../../zenbook-a14 enable speaker --variant <V>`, then
 reboot). Run the Stage A1 checks first. In particular, `sp-tplg` must load with no
 `-EINVAL` / widget load error, which would mean the 0005 port is wrong. Also run
 `scripts/vi_check.py` before stage B.
@@ -154,28 +154,30 @@ reboot). Run the Stage A1 checks first. In particular, `sp-tplg` must load with 
 
 ## Kernel update (already installed)
 Boot the new kernel (it runs stock audio with the caps), then run `sudo install/install.sh` with
-**no variant**, then reboot. Because the setup is already installed, the script only adds this
-bundle's modules for the running kernel. If Stage B is enabled, it also adds the Stage B machine
-driver with the 0 dB cap. The topology variant, the service, the modprobe options and the PipeWire
-setup are kept. Older kernels keep their own modules. The bundle must have been built for the
-running kernel.
+**no variant**, then reboot. Because the setup is already installed, the script only adds the
+running kernel's modules from `kernels/<running kernel>/`. If Stage B is enabled, it also adds the
+Stage B machine driver with the 0 dB cap. The topology variant, the service, the modprobe options
+and the PipeWire setup are kept. Older kernels keep their own modules. There must be a bundle for
+the running kernel (`zenbook-a14 rebuild`).
 
-To rebuild for a new kernel:
+To build for a new kernel, run `zenbook-a14 rebuild <kernel> speaker`. It takes the patches from
+`kernels/<kernel>/patches/` if that exists, otherwise from the newest kernel dir, and checks each
+patched file against the patches' `index` lines (pre-image blobs of `BASE`). If nothing changed
+upstream it writes `kernels/<kernel>/` (patches + BASE copied, modules, stageB/, SHA256SUMS).
+If something changed it stops and saves the upstream diff. The patches then need porting by hand:
 1. Fetch the new tag's `sound/soc/qcom/`, `sound/soc/codecs/wsa884x.c` and
-   `include/uapi/sound/snd_ar_tokens.h`. A sparse shallow clone of the stable tree is enough. If
-   the clone stalls, fetch only the 13 files the build uses from
+   `include/uapi/sound/snd_ar_tokens.h`. A sparse shallow clone of the stable tree is enough (rebuild
+   caches one in `~/.cache/zenbook-a14/src/<tag>`). If the clone stalls, fetch only the 13 files the
+   build uses from
    `https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/<path>?h=<tag>` and check
    each with `git hash-object` against the pre-image blob in the patches' `index` lines.
-2. Apply the patches with `git am kernel/*.patch`.
-3. Build `snd-soc-wsa884x`, `snd-q6apm` (`q6apm.o audioreach.o topology.o`), `q6apm-dai` and
-   `snd-soc-x1e80100` out of tree:
-   `make -C /usr/src/kernels/<kver> M=<dir> W=1 modules`.
-   Build Stage A from 0001-0013, Stage B's `snd-soc-x1e80100` from 0001-0014, and `overlay-module/`.
-4. Build the same tag unpatched and compare its code sections with the Fedora modules.
-5. Bump `KVER` in `install.sh` and `stageB-enable.sh`, then regenerate both `SHA256SUMS` files.
-6. Put the tag the patches now apply to into `kernel/BASE`. `zenbook-a14 rebuild` checks each
-   patched file against the patches' `index` lines and stops if upstream changed one. When
-   nothing changed, it does steps 1 and 3-5 itself.
+2. Apply the newest kernel's patches with `git am kernels/<newest>/patches/*.patch` and fix what
+   doesn't apply.
+3. Put the ported series into `kernels/<kernel>/patches/` and the tag it applies to into
+   `kernels/<kernel>/BASE`, then run `zenbook-a14 rebuild <kernel> speaker`. It builds the same tag
+   unpatched and compares its code sections with the Fedora modules, then Stage A from 0001-0013,
+   Stage B's `snd-soc-x1e80100` from 0001-0014, and `overlay-module/`
+   (`make -C /usr/src/kernels/<kver> M=<dir> modules`, in `~/.cache/zenbook-a14/work/`).
 
 ## Cloning
 `topology/third_party/audioreach-topology` is a git submodule pinned at d6bb205 (`build-tplg.sh`
@@ -189,18 +191,27 @@ limiter setup), then optionally the full uninstall:
 modules from every kernel they were added to. Nothing in /boot is changed. If audio breaks badly on
 7.3.4-300.fc45, boot 7.2.11-300.fc45 from GRUB. It has no speaker bundle, so it runs stock audio
 with the ceiling. The kernels that were booted with protection active (7.3.3, 7.2.15) are no longer
-installed. Each kernel's bundle is in git history (243fac3 for 7.3.3-300.fc45, 787d8ca for
-7.3.3-200.fc44, d341d48 for 7.2.15).
+installed. Their bundles are still in `kernels/` (see Layout).
 
 ## Layout
-- `install/`: the bundle (5 modules incl. the overlay module, softdep conf, 3 topologies, service,
-  install/select/uninstall) + SHA256SUMS
+- `install/`: the kernel-independent part (softdep conf, 3 topologies, service,
+  install/select/uninstall, `stageB/`: calibrated topologies, modprobe/PipeWire conf, scripts) +
+  SHA256SUMS
+- `kernels/<kernel>/`: everything built for one Fedora kernel. `patches/` (the series), `BASE`
+  (the upstream tag it applies to), `modules/` (Stage A: 4 patched modules + the overlay module),
+  `stageB/snd-soc-x1e80100.ko` (Stage B machine driver), `SHA256SUMS` (checked by the installers),
+  `vanilla/` (the unpatched BASE sources of the patched files)
+
+  | kernel | BASE | patches | from |
+  |---|---|---|---|
+  | 7.3.4-300.fc45 | v7.3.4 | 14: the reference's 10 plus build shim, interlocks, debugfs, Stage B 0 dB cap; 0005 re-ported | commit 07cdb36 |
+  | 7.3.3-300.fc45 | v7.3.3 | 14 | a3d10d5 |
+  | 7.3.3-200.fc44 | v7.3.3 | 14 (same series) | f3b01bb |
+  | 7.2.15-200.fc44 | v7.2.15 | 13 (no Stage B cap patch yet) | cf946dd |
+
+  The older three are no longer installed and are kept for reference. Their BASE was inferred from
+  the tag (the BASE file came later) and checked: their `vanilla/` files match it blob for blob.
 - `overlay-module/`: source of zenbook_sp_overlay.ko (embeds the compiled dt/ overlay)
-- `kernel/`: 14 patches on vanilla 7.3.4 (`kernel/BASE`): the reference's 10 plus build shim,
-  interlocks, debugfs, and the Stage B 0 dB volume cap. The 7.3.3 and 7.2.15 series are in git
-  history.
-- `kernel-src/vanilla/`: the unpatched 7.3.4 sources of the machine driver, the codec and the
-  headers they need
 - `acdb/`: SP params extracted from the Windows ACDB (Qualcomm/ASUS data, local use only)
 - `scripts/`: the ACDB extractor, decoder, blob generator and V/I check (written for this port)
 - `dt/`, `topology/`: the overlay source, the Zenbook SP m4 and the SP templates from x1e-speakers

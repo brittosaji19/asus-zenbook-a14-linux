@@ -1,0 +1,114 @@
+== Thu Nov 19 10:11:50 PM IST 2026  kernel 7.3.4-300.fc45.aarch64  BIOS UX3407QA.315
+EC i2c-4@0x5b: mailbox busy=0x00 pending event=0x00
+   fan: speed=2982 running=yes
+   temps (degC): EC's CPU value=75  real CPU/GPU max=43  EC thermistors=38/39/38
+== 1: fan start threshold (from a standstill)
+  EC told 76 degC   1s  fan  2974 rpm  (real 40 degC)
+FAN STARTED at 76 degC
+== 2: real temperature every 2 s; 15 s idle, then 8 cores at 100% for 120 s, then cool-down
+pushing the CPU temperature to the EC every 2 s for 200 s
+      0s  fan  2974 rpm  EC uses  44 degC, real 42 degC
+      2s  fan  2982 rpm  EC uses  40 degC, real 40 degC
+      4s  fan     0 rpm  EC uses  40 degC, real 40 degC
+      6s  fan     0 rpm  EC uses  40 degC, real 40 degC
+      8s  fan     0 rpm  EC uses  40 degC, real 41 degC
+     10s  fan     0 rpm  EC uses  40 degC, real 41 degC
+     12s  fan     0 rpm  EC uses  41 degC, real 40 degC
+     14s  fan     0 rpm  EC uses  41 degC, real 41 degC
+-- load ON  22:12:06
+     16s  fan     0 rpm  EC uses  63 degC, real 63 degC
+     18s  fan     0 rpm  EC uses  68 degC, real 68 degC
+     20s  fan  2331 rpm  EC uses  72 degC, real 72 degC
+     22s  fan  2875 rpm  EC uses  75 degC, real 75 degC
+     24s  fan  3067 rpm  EC uses  78 degC, real 78 degC
+     26s  fan  3166 rpm  EC uses  81 degC, real 81 degC
+     28s  fan  3317 rpm  EC uses  83 degC, real 83 degC
+     30s  fan  3417 rpm  EC uses  86 degC, real 85 degC
+     32s  fan  3698 rpm  EC uses  87 degC, real 88 degC
+     34s  fan  3789 rpm  EC uses  89 degC, real 89 degC
+     36s  fan  3857 rpm  EC uses  91 degC, real 91 degC
+     38s  fan  3796 rpm  EC uses  92 degC, real 93 degC
+     40s  fan  3802 rpm  EC uses  94 degC, real 93 degC
+     42s  fan  3823 rpm  EC uses  94 degC, real 94 degC
+     44s  fan  3823 rpm  EC uses  94 degC, real 94 degC
+     46s  fan  3823 rpm  EC uses  94 degC, real 94 degC
+     48s  fan  3802 rpm  EC uses  94 degC, real 95 degC
+!! 95 degC: stopping the load early
+-- load OFF 22:12:39, max now 83 degC
+     50s  fan  3829 rpm  EC uses  71 degC, real 72 degC
+     52s  fan  3809 rpm  EC uses  68 degC, real 68 degC
+     54s  fan  3829 rpm  EC uses  65 degC, real 66 degC
+     56s  fan  3809 rpm  EC uses  63 degC, real 63 degC
+     58s  fan  3816 rpm  EC uses  61 degC, real 62 degC
+     60s  fan  3809 rpm  EC uses  59 degC, real 60 degC
+     62s  fan  3823 rpm  EC uses  58 degC, real 59 degC
+     64s  fan  3816 rpm  EC uses  56 degC, real 57 degC
+     66s  fan  3823 rpm  EC uses  56 degC, real 56 degC
+     68s  fan  3776 rpm  EC uses  54 degC, real 55 degC
+     70s  fan  3605 rpm  EC uses  54 degC, real 55 degC
+     72s  fan  3500 rpm  EC uses  53 degC, real 54 degC
+     74s  fan  3506 rpm  EC uses  53 degC, real 53 degC
+     76s  fan  3511 rpm  EC uses  52 degC, real 52 degC
+     78s  fan  3511 rpm  EC uses  51 degC, real 52 degC
+     80s  fan  3489 rpm  EC uses  50 degC, real 50 degC
+     82s  fan  3506 rpm  EC uses  50 degC, real 50 degC
+     84s  fan  3506 rpm  EC uses  49 degC, real 50 degC
+     86s  fan  3302 rpm  EC uses  49 degC, real 50 degC
+     88s  fan  3286 rpm  EC uses  48 degC, real 49 degC
+     90s  fan  3276 rpm  EC uses  49 degC, real 49 degC
+     92s  fan  3276 rpm  EC uses  47 degC, real 48 degC
+     94s  fan  3281 rpm  EC uses  48 degC, real 48 degC
+     96s  fan  3276 rpm  EC uses  47 degC, real 48 degC
+     98s  fan  3272 rpm  EC uses  46 degC, real 47 degC
+    100s  fan  3272 rpm  EC uses  46 degC, real 47 degC
+    102s  fan  3302 rpm  EC uses  46 degC, real 47 degC
+    104s  fan  3307 rpm  EC uses  46 degC, real 46 degC
+    106s  fan  3302 rpm  EC uses  46 degC, real 46 degC
+    108s  fan  3302 rpm  EC uses  45 degC, real 46 degC
+    110s  fan  2945 rpm  EC uses  45 degC, real 46 degC
+    112s  fan  2937 rpm  EC uses  45 degC, real 46 degC
+    114s  fan  2978 rpm  EC uses  46 degC, real 46 degC
+    116s  fan  2986 rpm  EC uses  46 degC, real 46 degC
+    118s  fan  2986 rpm  EC uses  45 degC, real 45 degC
+    120s  fan  2978 rpm  EC uses  48 degC, real 48 degC
+    122s  fan  2986 rpm  EC uses  45 degC, real 45 degC
+    124s  fan  2974 rpm  EC uses  45 degC, real 45 degC
+    126s  fan  2990 rpm  EC uses  44 degC, real 45 degC
+    128s  fan  2990 rpm  EC uses  44 degC, real 45 degC
+    130s  fan  2982 rpm  EC uses  44 degC, real 45 degC
+    132s  fan  2974 rpm  EC uses  44 degC, real 44 degC
+    134s  fan  2990 rpm  EC uses  44 degC, real 44 degC
+    136s  fan  2978 rpm  EC uses  45 degC, real 45 degC
+    138s  fan  2986 rpm  EC uses  44 degC, real 45 degC
+    140s  fan  2982 rpm  EC uses  44 degC, real 44 degC
+    142s  fan  2986 rpm  EC uses  44 degC, real 44 degC
+    144s  fan  2982 rpm  EC uses  43 degC, real 44 degC
+    146s  fan  2986 rpm  EC uses  44 degC, real 44 degC
+    148s  fan  2990 rpm  EC uses  43 degC, real 44 degC
+    150s  fan  2982 rpm  EC uses  44 degC, real 44 degC
+    152s  fan  2982 rpm  EC uses  43 degC, real 44 degC
+    154s  fan  2978 rpm  EC uses  44 degC, real 44 degC
+    156s  fan  2982 rpm  EC uses  43 degC, real 43 degC
+    158s  fan  2990 rpm  EC uses  43 degC, real 43 degC
+    160s  fan  2986 rpm  EC uses  43 degC, real 43 degC
+    162s  fan  2990 rpm  EC uses  43 degC, real 43 degC
+    164s  fan  2990 rpm  EC uses  44 degC, real 44 degC
+    166s  fan  2982 rpm  EC uses  43 degC, real 44 degC
+    169s  fan  2986 rpm  EC uses  43 degC, real 44 degC
+    171s  fan  2982 rpm  EC uses  43 degC, real 43 degC
+    173s  fan  2982 rpm  EC uses  43 degC, real 44 degC
+    175s  fan  2990 rpm  EC uses  43 degC, real 43 degC
+    177s  fan  2990 rpm  EC uses  43 degC, real 44 degC
+    179s  fan  2974 rpm  EC uses  43 degC, real 43 degC
+    181s  fan  2990 rpm  EC uses  43 degC, real 44 degC
+    183s  fan  2986 rpm  EC uses  43 degC, real 43 degC
+    185s  fan  2986 rpm  EC uses  43 degC, real 43 degC
+    187s  fan  2990 rpm  EC uses  43 degC, real 43 degC
+    189s  fan  2986 rpm  EC uses  42 degC, real 43 degC
+    191s  fan  2982 rpm  EC uses  43 degC, real 43 degC
+    193s  fan  2982 rpm  EC uses  42 degC, real 43 degC
+    195s  fan  2986 rpm  EC uses  43 degC, real 43 degC
+    197s  fan  2982 rpm  EC uses  42 degC, real 43 degC
+    199s  fan  2982 rpm  EC uses  42 degC, real 43 degC
+EC CPU temperature set back to 75 degC (fan fallback)
+== done (EC back at 75 degC, as at boot)

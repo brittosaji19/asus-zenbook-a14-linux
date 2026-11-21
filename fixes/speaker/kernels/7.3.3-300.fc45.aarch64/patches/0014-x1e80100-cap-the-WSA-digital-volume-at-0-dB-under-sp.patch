@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Mon, 16 Nov 2026 22:38:55 +0530
+Subject: [PATCH 14/14] x1e80100: cap the WSA digital volume at 0 dB under
+ speaker protection (stage B)
+
+With speaker_protection=1 and the interlock satisfied, the PA limit is lifted
+(pa_dre_gain allows the vendor G_21_DB system gain the DSP protection model
+assumes), but the WSA RX digital volume is limited to 84 (0 dB) so the output
+never exceeds that model (it can otherwise go up to +40 dB).
+---
+ sound/soc/qcom/x1e80100.c | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/sound/soc/qcom/x1e80100.c b/sound/soc/qcom/x1e80100.c
+index 3538178..a3761ea 100644
+--- a/sound/soc/qcom/x1e80100.c
++++ b/sound/soc/qcom/x1e80100.c
+@@ -55,7 +55,7 @@ static bool x1e80100_sp_ready(struct snd_soc_card *card)
+ 	}
+ 
+ 	if (vi_link && sp_rx)
+-		dev_info(card->dev, "speaker protection active: WSA volume limits lifted\n");
++		dev_info(card->dev, "speaker protection active: PA limit lifted, WSA digital volume limited to 0 dB\n");
+ 	else
+ 		dev_warn(card->dev, "speaker_protection set but %s%s missing: keeping WSA volume limits\n",
+ 			 vi_link ? "" : "[WSA VI feedback link] ",
+@@ -75,8 +75,19 @@ static int x1e80100_snd_init(struct snd_soc_pcm_runtime *rtd)
+ 	switch (cpu_dai->id) {
+ 	case WSA_CODEC_DMA_RX_0:
+ 	case WSA_CODEC_DMA_RX_1:
+-		if (speaker_protection && x1e80100_sp_ready(card))
++		if (speaker_protection && x1e80100_sp_ready(card)) {
++			/*
++			 * DSP speaker protection: the PA gain may go up to the vendor
++			 * G_21_DB system gain the protection model assumes, but keep the
++			 * WSA digital volume at or below 0 dB (84), so the output never
++			 * exceeds that model (it can go up to +40 dB otherwise).
++			 */
++			snd_soc_limit_volume(card, "WSA WSA_RX0 Digital Volume", 84);
++			snd_soc_limit_volume(card, "WSA WSA_RX1 Digital Volume", 84);
++			snd_soc_limit_volume(card, "WSA2 WSA_RX0 Digital Volume", 84);
++			snd_soc_limit_volume(card, "WSA2 WSA_RX1 Digital Volume", 84);
+ 			break;
++		}
+ 		/*
+ 		 * Set limit of -3 dB on Digital Volume and 0 dB on PA Volume
+ 		 * to reduce the risk of speaker damage until we have active
+-- 
+2.56.0
+

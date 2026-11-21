@@ -1,0 +1,213 @@
+From eb72ae90ccf2dcd7dc965ab0f38f6a90c2da5259 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Mon, 9 Nov 2026 23:27:12 +0530
+Subject: [PATCH 09/13] 0006 rebased: module control links (tokens 277-280
+ placed after 261 for 7.2)
+
+---
+ include/uapi/sound/snd_ar_tokens.h |  5 ++++
+ sound/soc/qcom/qdsp6/audioreach.c  | 47 ++++++++++++++++++++++++++++--
+ sound/soc/qcom/qdsp6/audioreach.h  | 35 ++++++++++++++++++++++
+ sound/soc/qcom/qdsp6/topology.c    | 17 +++++++++++
+ 4 files changed, 102 insertions(+), 2 deletions(-)
+
+diff --git a/include/uapi/sound/snd_ar_tokens.h b/include/uapi/sound/snd_ar_tokens.h
+index 6b8102e..7c53743 100644
+--- a/include/uapi/sound/snd_ar_tokens.h
++++ b/include/uapi/sound/snd_ar_tokens.h
+@@ -239,6 +239,11 @@ enum ar_event_types {
+ #define AR_TKN_U32_MODULE_LOG_CODE		259
+ #define AR_TKN_U32_MODULE_LOG_TAP_POINT_ID	260
+ #define AR_TKN_U32_MODULE_LOG_MODE		261
++/* Control link from this module's control port to a peer module (may be in another graph) */
++#define AR_TKN_U32_MODULE_CTRL_PORT_ID		277
++#define AR_TKN_U32_MODULE_CTRL_PEER_IID		278
++#define AR_TKN_U32_MODULE_CTRL_PEER_PORT_ID	279
++#define AR_TKN_U32_MODULE_CTRL_INTENT_ID	280
+ 
+ #define SND_SOC_AR_TPLG_MODULE_CFG_TYPE 0x01001006
+ struct audioreach_module_priv_data {
+diff --git a/sound/soc/qcom/qdsp6/audioreach.c b/sound/soc/qcom/qdsp6/audioreach.c
+index dd95cf8..066abd4 100644
+--- a/sound/soc/qcom/qdsp6/audioreach.c
++++ b/sound/soc/qcom/qdsp6/audioreach.c
+@@ -468,7 +468,9 @@ static void audioreach_populate_graph(struct q6apm *apm,
+ void *audioreach_alloc_graph_pkt(struct q6apm *apm,
+ 				 const struct audioreach_graph_info *info)
+ {
+-	int payload_size, sg_sz, cont_sz, ml_sz, mp_sz, mc_sz;
++	int payload_size, sg_sz, cont_sz, ml_sz, mp_sz, mc_sz, cl_sz = 0;
++	struct apm_mod_ctrl_link_list_params *clist;
++	int num_ctrl_links = 0;
+ 	struct apm_module_param_data  *param_data;
+ 	struct apm_container_params *cont_params;
+ 	struct audioreach_container *container;
+@@ -505,6 +507,8 @@ void *audioreach_alloc_graph_pkt(struct q6apm *apm,
+ 
+ 			list_for_each_entry(module, &container->modules_list, node) {
+ 				num_connections += module->num_connections;
++				if (module->ctrl_peer_iid)
++					num_ctrl_links++;
+ 			}
+ 		}
+ 	}
+@@ -518,7 +522,10 @@ void *audioreach_alloc_graph_pkt(struct q6apm *apm,
+ 	mp_sz = APM_MOD_PROP_PSIZE(mprop, num_modules);
+ 	mc_sz =	APM_MOD_CONN_PSIZE(mcon, num_connections);
+ 
+-	payload_size = sg_sz + cont_sz + ml_sz + mp_sz + mc_sz;
++	if (num_ctrl_links)
++		cl_sz = ALIGN(struct_size(clist, links, num_ctrl_links), 8);
++
++	payload_size = sg_sz + cont_sz + ml_sz + mp_sz + mc_sz + cl_sz;
+ 	pkt = audioreach_alloc_apm_cmd_pkt(payload_size, APM_CMD_GRAPH_OPEN, 0);
+ 	if (IS_ERR(pkt))
+ 		return pkt;
+@@ -570,6 +577,42 @@ void *audioreach_alloc_graph_pkt(struct q6apm *apm,
+ 	params.mod_conn_list_data->num_connections = num_connections;
+ 	p += mc_sz;
+ 
++	/* Module control links */
++	if (num_ctrl_links) {
++		struct apm_module_ctrl_link_cfg *link;
++
++		clist = p;
++		param_data = &clist->param_data;
++		param_data->module_instance_id = APM_MODULE_INSTANCE_ID;
++		param_data->param_id = APM_PARAM_ID_MODULE_CTRL_LINK_CFG;
++		param_data->param_size = cl_sz - APM_MODULE_PARAM_DATA_SIZE;
++		clist->num_ctrl_links = num_ctrl_links;
++		link = clist->links;
++
++		list_for_each_entry(sgs, sg_list, node) {
++			list_for_each_entry(container, &sgs->container_list, node) {
++				list_for_each_entry(module, &container->modules_list, node) {
++					if (!module->ctrl_peer_iid)
++						continue;
++					link->peer_1_mod_iid = module->instance_id;
++					link->peer_1_mod_ctrl_port_id = module->ctrl_port_id;
++					link->peer_2_mod_iid = module->ctrl_peer_iid;
++					link->peer_2_mod_ctrl_port_id = module->ctrl_peer_port_id;
++					link->num_props = 2;
++					link->intent_prop_id = APM_MODULE_PROP_ID_CTRL_LINK_INTENTS;
++					link->intent_prop_size = 8;
++					link->num_intents = 1;
++					link->intent_id = module->ctrl_intent_id;
++					link->prop2_id = APM_MODULE_PROP_ID_CTRL_LINK_0x0800136F;
++					link->prop2_size = 4;
++					link->prop2_value = 1;
++					link++;
++				}
++			}
++		}
++		p += cl_sz;
++	}
++
+ 	audioreach_populate_graph(apm, info, &params, sg_list, num_sub_graphs);
+ 
+ 	return pkt;
+diff --git a/sound/soc/qcom/qdsp6/audioreach.h b/sound/soc/qcom/qdsp6/audioreach.h
+index 62a2fd7..0830c70 100644
+--- a/sound/soc/qcom/qdsp6/audioreach.h
++++ b/sound/soc/qcom/qdsp6/audioreach.h
+@@ -158,6 +158,11 @@ struct apm_module_prop_cfg {
+ 
+ #define APM_PARAM_ID_MODULE_CONN		0x08001004
+ 
++#define APM_PARAM_ID_MODULE_CTRL_LINK_CFG	0x08001061
++#define APM_MODULE_PROP_ID_CTRL_LINK_INTENTS	0x08001062
++#define APM_MODULE_PROP_ID_CTRL_LINK_0x0800136F	0x0800136f
++
++
+ struct apm_param_id_module_conn {
+ 	uint32_t num_connections;
+ } __packed;
+@@ -426,6 +431,30 @@ struct apm_module_param_data  {
+ 
+ #define APM_MODULE_PARAM_DATA_SIZE	sizeof(struct apm_module_param_data)
+ 
++/* One control link with an intent list (1 intent) and the second property seen in the
++ * vendor (GSL) graphs, which is always 1.
++ */
++struct apm_module_ctrl_link_cfg {
++	uint32_t peer_1_mod_iid;
++	uint32_t peer_1_mod_ctrl_port_id;
++	uint32_t peer_2_mod_iid;
++	uint32_t peer_2_mod_ctrl_port_id;
++	uint32_t num_props;
++	uint32_t intent_prop_id;
++	uint32_t intent_prop_size;
++	uint32_t num_intents;
++	uint32_t intent_id;
++	uint32_t prop2_id;
++	uint32_t prop2_size;
++	uint32_t prop2_value;
++} __packed;
++
++struct apm_mod_ctrl_link_list_params {
++	struct apm_module_param_data param_data;
++	uint32_t num_ctrl_links;
++	struct apm_module_ctrl_link_cfg links[];
++} __packed;
++
+ struct apm_module_param_shared_data  {
+ 	uint32_t param_id;
+ 	uint32_t param_size;
+@@ -883,6 +912,12 @@ struct audioreach_module {
+ 	/* GAIN/Vol Control Module */
+ 	uint16_t gain;
+ 
++	/* Control link (intent based, e.g. speaker protection VI -> RX) */
++	uint32_t ctrl_port_id;
++	uint32_t ctrl_peer_iid;
++	uint32_t ctrl_peer_port_id;
++	uint32_t ctrl_intent_id;
++
+ 	/* Logging */
+ 	uint32_t log_code;
+ 	uint32_t log_tap_point_id;
+diff --git a/sound/soc/qcom/qdsp6/topology.c b/sound/soc/qcom/qdsp6/topology.c
+index df2dc5f..32c805c 100644
+--- a/sound/soc/qcom/qdsp6/topology.c
++++ b/sound/soc/qcom/qdsp6/topology.c
+@@ -448,6 +448,7 @@ static struct audioreach_module *audioreach_parse_common_tokens(struct q6apm *ap
+ 	uint32_t dst_mod_inst_id[AR_MAX_MOD_LINKS] = { 0, };
+ 	uint32_t dst_mod_ip_port_id[AR_MAX_MOD_LINKS] = { 0, };
+ 	uint32_t src_mod_inst_id = 0;
++	uint32_t ctrl_port_id = 0, ctrl_peer_iid = 0, ctrl_peer_port_id = 0, ctrl_intent_id = 0;
+ 
+ 	int module_id = 0, instance_id = 0, tkn_count = 0;
+ 	const struct snd_soc_tplg_vendor_value_elem *mod_elem;
+@@ -561,6 +562,18 @@ static struct audioreach_module *audioreach_parse_common_tokens(struct q6apm *ap
+ 		case AR_TKN_U32_MODULE_DST_IN_PORT_ID7:
+ 			dst_mod_ip_port_id[7] = le32_to_cpu(mod_elem->value);
+ 			break;
++		case AR_TKN_U32_MODULE_CTRL_PORT_ID:
++			ctrl_port_id = le32_to_cpu(mod_elem->value);
++			break;
++		case AR_TKN_U32_MODULE_CTRL_PEER_IID:
++			ctrl_peer_iid = le32_to_cpu(mod_elem->value);
++			break;
++		case AR_TKN_U32_MODULE_CTRL_PEER_PORT_ID:
++			ctrl_peer_port_id = le32_to_cpu(mod_elem->value);
++			break;
++		case AR_TKN_U32_MODULE_CTRL_INTENT_ID:
++			ctrl_intent_id = le32_to_cpu(mod_elem->value);
++			break;
+ 		default:
+ 			break;
+ 
+@@ -576,6 +589,10 @@ static struct audioreach_module *audioreach_parse_common_tokens(struct q6apm *ap
+ 		mod->max_ip_port = max_ip_port;
+ 		mod->max_op_port = max_op_port;
+ 		mod->src_mod_inst_id = src_mod_inst_id;
++		mod->ctrl_port_id = ctrl_port_id;
++		mod->ctrl_peer_iid = ctrl_peer_iid;
++		mod->ctrl_peer_port_id = ctrl_peer_port_id;
++		mod->ctrl_intent_id = ctrl_intent_id;
+ 		for (pn = 0; pn < mod->max_op_port; pn++) {
+ 			if (src_mod_op_port_id[pn] && dst_mod_inst_id[pn] &&
+ 			    dst_mod_ip_port_id[pn]) {
+-- 
+2.56.0
+

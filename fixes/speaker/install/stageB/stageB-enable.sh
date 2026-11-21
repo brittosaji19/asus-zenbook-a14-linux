@@ -3,6 +3,7 @@
 #   sudo install/stageB/stageB-enable.sh [thermaltest-cal|production-cal80|production-cal]
 #   (default thermaltest-cal; production-cal80 = 80 C target, recommended; production-cal = vendor 90 C)
 # Requires stage A (install.sh) to be installed. Reboot afterwards.
+# The machine driver comes from ../../kernels/<running kernel>/stageB/ (zenbook-a14 rebuild).
 #  - machine driver with the 0 dB digital volume cap under protection
 #  - calibrated topology (R0 7.418 / 7.590 Ohm @ 41 / 40 C, measured on this laptop)
 #  - modprobe: speaker_protection=1 (PA limit lifted), pa_dre_gain=1 (vendor G_21_DB ceiling)
@@ -10,8 +11,9 @@
 #    filter disabled, speaker volume preset to 40 % (the same slider position is much louder now)
 # Undo: sudo install/stageB/stageB-disable.sh, then reboot.
 set -eu
-KVER=7.3.4-300.fc45.aarch64
+KVER=$(uname -r)
 HERE=$(cd "$(dirname "$0")" && pwd)
+BUNDLE=$(cd "$HERE/../.." && pwd)/kernels/$KVER
 PREFIX=/usr/local/lib/zenbook-sp
 STATE=/var/lib/zenbook-sp
 MODDIR=/lib/modules/$KVER/updates/zenbook-sp
@@ -22,7 +24,7 @@ VARIANT=${1:-thermaltest-cal}
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run with sudo"
-[ "$(uname -r)" = "$KVER" ] || die "kernel $(uname -r) != $KVER"
+[ -f "$BUNDLE/stageB/snd-soc-x1e80100.ko" ] || die "no stage B bundle for the running kernel $KVER in $BUNDLE (zenbook-a14 rebuild $KVER speaker)"
 [ -e "$STATE/installed" ] || die "stage A is not installed"
 case "$VARIANT" in thermaltest-cal|production-cal80|production-cal) ;; *) die "variant: thermaltest-cal, production-cal80 or production-cal" ;; esac
 USER_NAME=${SUDO_USER:-}
@@ -30,10 +32,12 @@ USER_NAME=${SUDO_USER:-}
 USER_ID=$(id -u "$USER_NAME")
 UHOME=$(getent passwd "$USER_NAME" | cut -d: -f6)
 (cd "$HERE" && sha256sum -c --quiet SHA256SUMS) || die "stage B bundle checksum mismatch"
+(cd "$BUNDLE" && sha256sum -c --quiet SHA256SUMS) || die "$KVER bundle checksum mismatch"
+[ "$(modinfo -F vermagic "$BUNDLE/stageB/snd-soc-x1e80100.ko" | cut -d' ' -f1)" = "$KVER" ] || die "stage B machine driver is not built for $KVER"
 asuser() { runuser -u "$USER_NAME" -- env XDG_RUNTIME_DIR=/run/user/$USER_ID HOME="$UHOME" "$@"; }
 
 echo "== kernel side"
-install -m644 "$HERE/snd-soc-x1e80100.ko" "$MODDIR/"
+install -m644 "$BUNDLE/stageB/snd-soc-x1e80100.ko" "$MODDIR/"
 depmod -a "$KVER"
 case "$(modinfo -k "$KVER" -n snd_soc_x1e80100)" in "$MODDIR"/*) ;; *) die "snd_soc_x1e80100 not from $MODDIR" ;; esac
 modinfo -k "$KVER" -F parm snd_soc_x1e80100 | grep -q speaker_protection || die "module lacks speaker_protection"

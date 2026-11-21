@@ -1,0 +1,699 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-2.0-only
+"""Zenbook A14 (UX3407QA) EC glue: sleep notifications and CPU temperature for the fan.
+
+On Windows the firmware talks to the ASUS EC (I2C 0x5b on \\_SB.I2C6 = QUP_0_SE_5
+at 0xb94000, i2c-4 on Linux) from ACPI. Linux boots this laptop from a device
+tree and has no driver for it, so two things never happen:
+
+1. Sleep notifications. Each Modern Standby step runs \\_SB.PEP0._DSM, which ends
+   in an EC mailbox write (ECCW):
+       going down   display off      ECCW(0x02, 0x81, 0)   PEP0 fn 3
+                    standby entry    ECCW(0x02, 0x85, 1)   PEP0 fn 7 -> I2C6._DSM fn 2
+                    lowest power in  ECCW(0x02, 0x84, 1)   PEP0 fn 5  (kbd backlight off)
+       coming up    the reverse: 0x84=0 (fn 6), 0x85=0 (fn 8), 0x81=1 (fn 4)
+2. CPU temperature. Windows calls \\_SB.FECI._DSM fn 1 ("Temp to EC"), which does
+   ECWB(0xC6, 0x00, degC). The EC drives the fan from that value. Under Linux it
+   keeps what it held at boot (75 degC here), so the fan runs at ~3300 rpm all
+   the time, awake or asleep.
+
+Source: DSDT for BIOS UX3407QA.305 (aarch64-laptops/build,
+misc/asus-zenbook-a14-ux3407q/dsdt.dsl). Keyboard backlight: HID feature report
+0x5a on the EC keyboard interface 0B05:0220 (same bytes as hid-asus-ec).
+
+Usage: zenbook-a14-ec [--dry-run] COMMAND
+  status                 read-only: EC mailbox, fan, temperatures (EC's and real)
+  fanwatch SECONDS       log fan speed and temperatures once a second
+  temp-daemon            push the CPU temperature to the EC every 2 s (fan control)
+  temp-fallback          give the EC 75 degC (its boot value) until the fan spins, max 10 s
+  standby-enter|exit     the three sleep notifications, in Windows' order
+  notify NAME 0|1        one notification: display, standby or lowpower
+  kbd LEVEL              keyboard backlight 0-3 (saved for restore after sleep)
+  socstats [show|save|report]  Qualcomm SoC sleep counters (debugfs qcom_stats)
+  selftest               awake test of the sleep notifications
+  hook pre|post          what zenbook-a14-ec-sleep.service runs around suspend
+--dry-run prints the I2C/HID traffic instead of sending it (no root needed).
+"""
+
+import argparse
+import contextlib
+import ctypes
+import fcntl
+import glob
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+
+MACHINE = "asus,zenbook-a14-ux3407qa"
+EC_BUS_NODE = "i2c@b94000"          # \_SB.I2C6
+EC_ADDR = 0x5B
+KBD_HID_ID = "0018:00000B05:00000220"
+
+# EC register window (ECRB/ECWB): [0x10, page, reg] selects a register,
+# [0x11] + 1-byte read reads it, [0x11, val] writes it.
+OP_ADDR, OP_DATA = 0x10, 0x11
+MBOX, MBOX_CMD, MBOX_SUB, MBOX_DATA, MBOX_QEVT = 0xC4, 0x30, 0x31, 0x32, 0x4F
+SENS = 0xC6   # 0x00 CPU temperature from the host (degC), 0x01/0x0a/0x0b EC thermistors
+              # (degC), 0x18/0x19 fan speed (SFAN -> FAN1._FST), 0x10 bit 7 fan running
+SENS_HOST_TEMP = 0x00
+SENS_THERMISTORS = (0x01, 0x0A, 0x0B)
+
+NOTIFY_CMD = 0x02
+NOTIFY = {"display": 0x81, "standby": 0x85, "lowpower": 0x84}
+ENTER = (("display", 0), ("standby", 1), ("lowpower", 1))
+EXIT = (("lowpower", 0), ("standby", 0), ("display", 1))
+
+EC_TEMP_FALLBACK = 75               # what the EC held at boot with no host reporting
+# Highest value left in the EC for sleep. The fan's lowest step (~2980 rpm) has hysteresis:
+# a running fan stopped within 4 s at 40 and 38 degC, but kept going for minutes at 42-44
+# (fan-test, fan-load-test 2026-11-19), and the 2026-11-21 suspends at 41-44 slept with it on.
+SLEEP_TEMP_MAX = 38
+TEMP_INTERVAL = 2.0
+TEMP_ZONE_PREFIXES = ("cpu", "gpuss")
+
+KBD_MAX = 3
+KBD_DEFAULT = 3
+STATE_DIR = "/run/zenbook-a14-ec"
+SLEEP_FLAG = os.path.join(STATE_DIR, "sleeping")        # temp-daemon pauses while set
+DAEMON_PID = os.path.join(STATE_DIR, "temp-daemon.pid")
+KBD_LEVEL_FILE = "/var/lib/asus-fnkeys/kbd-level"      # shared with asus-fnkeys (Fn+F4)
+LOCK_FILE = "/run/lock/zenbook-a14-ec.lock"
+QCOM_STATS = "/sys/kernel/debug/qcom_stats"
+KEY_STATS = ("aosd", "cxsd", "ddr", "ddr_stats")       # whole-SoC sleep, CX collapse, DDR
+BAT = "/sys/class/power_supply/qcom-battmgr-bat"
+SLEEP_CLK_HZ = 19_200_000           # qcom_stats durations are 19.2 MHz ticks
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def read(path, default=None):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def check_machine():
+    compat = (read("/proc/device-tree/compatible", "") or "").split("\0")
+    if MACHINE not in compat:
+        raise SystemExit(f"refusing: this is not a {MACHINE} (compatible: {compat})")
+
+
+def die_temp_c():
+    """Hottest CPU/GPU thermal zone in degC (what FECI._DSM fn 1 hands the EC)."""
+    best = None
+    for z in glob.glob("/sys/class/thermal/thermal_zone*"):
+        if not (read(f"{z}/type", "") or "").startswith(TEMP_ZONE_PREFIXES):
+            continue
+        try:
+            t = int(read(f"{z}/temp"))
+        except (TypeError, ValueError):
+            continue
+        best = t if best is None else max(best, t)
+    return None if best is None else best // 1000
+
+
+def daemon_running():
+    try:
+        pid = int(read(DAEMON_PID, ""))
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            return b"temp-daemon" in f.read()
+    except (OSError, ValueError):
+        return False
+
+
+# --------------------------------------------------------------------------
+# I2C transport (i2c-dev I2C_RDWR, one ioctl per ACPI GenericSerialBus access)
+# --------------------------------------------------------------------------
+
+class I2cMsg(ctypes.Structure):
+    _fields_ = [("addr", ctypes.c_uint16), ("flags", ctypes.c_uint16),
+                ("len", ctypes.c_uint16), ("buf", ctypes.c_void_p)]
+
+
+class I2cRdwrData(ctypes.Structure):
+    _fields_ = [("msgs", ctypes.POINTER(I2cMsg)), ("nmsgs", ctypes.c_uint32)]
+
+
+I2C_RDWR = 0x0707
+I2C_M_RD = 0x0001
+
+
+def find_ec_bus():
+    for d in glob.glob("/sys/bus/i2c/devices/i2c-*"):
+        node = os.path.join(d, "of_node")
+        if os.path.exists(node) and os.path.basename(os.path.realpath(node)) == EC_BUS_NODE:
+            return int(d.rsplit("-", 1)[1])
+    raise SystemExit(f"no I2C adapter for {EC_BUS_NODE}")
+
+
+class Ec:
+    def __init__(self, dry_run=False):
+        self.dry = dry_run
+        self.bus = find_ec_bus()
+        self.fd = None
+        self.lockf = None
+        if dry_run:
+            return
+        path = f"/dev/i2c-{self.bus}"
+        if not os.path.exists(path):
+            subprocess.run(["modprobe", "i2c-dev"], check=False)
+        self.lockf = open(LOCK_FILE, "w")
+        self.fd = os.open(path, os.O_RDWR)
+
+    @contextlib.contextmanager
+    def locked(self):
+        """Serialise EC access between the daemon, the sleep hook and manual runs."""
+        if self.lockf:
+            fcntl.flock(self.lockf, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if self.lockf:
+                fcntl.flock(self.lockf, fcntl.LOCK_UN)
+
+    def _xfer(self, *msgs):
+        """msgs: ("w", bytes) or ("r", n). Returns the bytes of a final read."""
+        if self.dry:
+            parts = [("w[" + " ".join(f"{b:02x}" for b in p) + "]") if k == "w" else f"r{p}"
+                     for k, p in msgs]
+            log(f"    i2c-{self.bus} 0x{EC_ADDR:02x}: " + " ".join(parts))
+            return bytes(msgs[-1][1]) if msgs[-1][0] == "r" else b""
+        arr = (I2cMsg * len(msgs))()
+        bufs = []
+        for i, (kind, p) in enumerate(msgs):
+            if kind == "w":
+                buf = (ctypes.c_uint8 * len(p)).from_buffer_copy(bytes(p))
+                arr[i] = I2cMsg(EC_ADDR, 0, len(p), ctypes.addressof(buf))
+            else:
+                buf = (ctypes.c_uint8 * p)()
+                arr[i] = I2cMsg(EC_ADDR, I2C_M_RD, p, ctypes.addressof(buf))
+            bufs.append(buf)
+        fcntl.ioctl(self.fd, I2C_RDWR, I2cRdwrData(arr, len(msgs)))
+        return bytes(bufs[-1]) if msgs[-1][0] == "r" else b""
+
+    # ACPI \_SB.I2C6.ECRB / ECWB (caller holds the lock)
+    def rb(self, page, reg):
+        self._xfer(("w", (OP_ADDR, page, reg)))
+        return self._xfer(("w", (OP_DATA,)), ("r", 1))[0]
+
+    def wb(self, page, reg, val):
+        self._xfer(("w", (OP_ADDR, page, reg)))
+        self._xfer(("w", (OP_DATA, val)))
+
+    # ACPI \_SB.I2C6.ECCW: wait for a free mailbox, post sub/data/cmd, wait for the EC
+    def _eccw(self, cmd, sub, val):
+        for _ in range(5):
+            if self.rb(MBOX, MBOX_CMD) == 0:
+                self.wb(MBOX, MBOX_SUB, sub)
+                self.wb(MBOX, MBOX_DATA, val)
+                self.wb(MBOX, MBOX_CMD, cmd)
+                for _ in range(5):
+                    if self.rb(MBOX, MBOX_CMD) == 0:
+                        return True
+                    time.sleep(0.005)
+                return False
+            time.sleep(0.005)
+        return False
+
+    # PEP0._DSM's caller loop: up to 5 ECCW attempts, 50 ms apart
+    def notify(self, name, val):
+        sub = NOTIFY[name]
+        why = "mailbox stayed busy"
+        for attempt in range(1, 6):
+            try:
+                with self.locked():
+                    ok = self._eccw(NOTIFY_CMD, sub, val)
+                if ok:
+                    extra = f" (attempt {attempt})" if attempt > 1 else ""
+                    log(f"EC {name}={val}  [ECCW 0x02,0x{sub:02x},{val}] ok{extra}")
+                    return True
+            except OSError as e:
+                why = f"I2C error: {e.strerror}"
+            time.sleep(0.05)
+        log(f"EC {name}={val}  [ECCW 0x02,0x{sub:02x},{val}] FAILED: {why}")
+        return False
+
+    def sequence(self, steps):
+        return all([self.notify(name, val) for name, val in steps])
+
+    # ACPI \_SB.FECI._DSM fn 1 ("Temp to EC"): ECWB(0xC6, 0x00, degC)
+    def push_temp(self, c):
+        c = max(1, min(179, int(c)))
+        with self.locked():
+            self.wb(SENS, SENS_HOST_TEMP, c)
+        return c
+
+    def fan(self):
+        with self.locked():
+            rpm = self.rb(SENS, 0x18) | self.rb(SENS, 0x19) << 8
+            running = bool(self.rb(SENS, 0x10) & 0x80)
+        return rpm, running
+
+    def temps(self):
+        """(CPU temperature the EC is using, [EC thermistors]) in degC."""
+        with self.locked():
+            return self.rb(SENS, SENS_HOST_TEMP), [self.rb(SENS, r) for r in SENS_THERMISTORS]
+
+    def status(self):
+        with self.locked():
+            busy = self.rb(MBOX, MBOX_CMD)
+            qevt = self.rb(MBOX, MBOX_QEVT)
+        rpm, running = self.fan()
+        host, therm = self.temps()
+        log(f"EC i2c-{self.bus}@0x{EC_ADDR:02x}: mailbox busy=0x{busy:02x} "
+            f"pending event=0x{qevt:02x}")
+        log(f"   fan: speed={rpm} running={'yes' if running else 'no'}")
+        log(f"   temps (degC): EC's CPU value={host}  real CPU/GPU max={die_temp_c()}  "
+            f"EC thermistors=" + "/".join(str(t) for t in therm))
+        return busy
+
+
+# --------------------------------------------------------------------------
+# Keyboard backlight (EC keyboard interface, HID feature report 0x5a)
+# --------------------------------------------------------------------------
+
+def _hid_ioc(nr, n):
+    return 0xC0000000 | (n << 16) | (ord("H") << 8) | nr   # _IOWR('H', nr, n)
+
+
+def find_hidraw(hid_id):
+    for d in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+        uevent = read(os.path.join(d, "device/uevent"), "")
+        if f"HID_ID={hid_id}" in uevent.splitlines():
+            return "/dev/" + os.path.basename(d)
+    raise SystemExit(f"no hidraw node for keyboard {hid_id}")
+
+
+def kbd_set(level, dry=False):
+    level = max(0, min(KBD_MAX, int(level)))
+    dev = find_hidraw(KBD_HID_ID)
+    reports = ([0x5A, 0xD0, 0x8F, 0x01], [0x5A, 0xBA, 0xC5, 0xC4, level])
+    if dry:
+        for r in reports:
+            log(f"    {dev} SET_FEATURE: " + " ".join(f"{b:02x}" for b in r) + " (padded to 64)")
+        return
+    fd = os.open(dev, os.O_RDWR)
+    try:
+        for r in reports:
+            buf = bytearray(64)
+            buf[:len(r)] = bytes(r)
+            fcntl.ioctl(fd, _hid_ioc(0x06, 64), buf)
+    finally:
+        os.close(fd)
+    log(f"keyboard backlight -> {level}")
+
+
+def kbd_saved_level():
+    try:
+        return max(0, min(KBD_MAX, int(read(KBD_LEVEL_FILE, KBD_DEFAULT))))
+    except ValueError:
+        return KBD_DEFAULT
+
+
+def kbd_save_level(level):
+    os.makedirs(os.path.dirname(KBD_LEVEL_FILE), exist_ok=True)
+    with open(KBD_LEVEL_FILE, "w") as f:
+        f.write(f"{level}\n")
+
+
+# --------------------------------------------------------------------------
+# SoC sleep counters + battery, to see whether the SoC really slept
+# --------------------------------------------------------------------------
+
+DDR_LPM_RE = re.compile(r"\s*DDR LPM Stat Name:\s*(0x[0-9a-fA-F]+)\s+count:\s*(\d+)"
+                        r"\s+Duration \(ticks\):\s*(\d+)")
+KV_RE = re.compile(r"\s*([^:]+?)\s*:\s*(0x[0-9a-fA-F]+|\d+)\s*$")
+
+
+def read_socstats():
+    stats = {}
+    for name in sorted(os.listdir(QCOM_STATS)):
+        txt = read(os.path.join(QCOM_STATS, name))
+        if txt is None:
+            continue
+        vals = {}
+        for line in txt.splitlines():
+            m = DDR_LPM_RE.match(line)
+            if m:
+                vals[f"lpm {m.group(1)} count"] = int(m.group(2))
+                vals[f"lpm {m.group(1)} ticks"] = int(m.group(3))
+                continue
+            m = KV_RE.match(line)
+            if m:
+                key, i = m.group(1), 2
+                while key in vals:
+                    key, i = f"{m.group(1)}#{i}", i + 1
+                vals[key] = int(m.group(2), 0)
+        stats[name] = {"vals": vals, "raw": txt}
+    return stats
+
+
+def snapshot():
+    mode = re.search(r"\[(\w+)\]", read("/sys/power/mem_sleep", "") or "")
+    snap = {
+        "boottime": time.clock_gettime(time.CLOCK_BOOTTIME),
+        "monotonic": time.clock_gettime(time.CLOCK_MONOTONIC),
+        "energy_uwh": int(read(f"{BAT}/energy_now", "0") or 0),
+        "bat_status": read(f"{BAT}/status", "?"),
+        "mem_sleep": mode.group(1) if mode else "?",
+    }
+    try:
+        snap["stats"] = {k: v["vals"] for k, v in read_socstats().items()}
+    except OSError as e:
+        snap["stats_error"] = str(e)
+    return snap
+
+
+def report(pre, post):
+    slept = (post["boottime"] - pre["boottime"]) - (post["monotonic"] - pre["monotonic"])
+    de = (post["energy_uwh"] - pre["energy_uwh"]) / 1e6
+    line = f"slept {slept:.0f} s ({pre['mem_sleep']})"
+    if pre["bat_status"] == "Discharging" and slept > 60:
+        line += f", battery {de:+.2f} Wh = {-de / (slept / 3600):.2f} W average"
+    elif pre["bat_status"] != "Discharging":
+        line += f", on AC ({pre['bat_status']}) so no drain figure"
+    log(line)
+    a, b = pre.get("stats"), post.get("stats")
+    if not a or not b:
+        log("SoC counters unavailable: " + (pre.get("stats_error") or post.get("stats_error") or "?"))
+        return
+    parts, deep = [], 0
+    for name in sorted(b):
+        va, vb = a.get(name, {}), b[name]
+        if name == "ddr_stats":
+            dc = sum(v - va.get(k, 0) for k, v in vb.items() if k.endswith(" count"))
+            dt = sum(v - va.get(k, 0) for k, v in vb.items() if k.endswith(" ticks"))
+        else:
+            cnt = next((k for k in vb if k.lower() == "count"), None)
+            acc = next((k for k in vb if "accumulated" in k.lower()), None)
+            if cnt is None:
+                continue
+            dc = vb[cnt] - va.get(cnt, 0)
+            dt = vb[acc] - va.get(acc, 0) if acc else 0
+        if name in KEY_STATS:
+            deep += dc
+        elif dc == 0:
+            continue
+        secs = dt / SLEEP_CLK_HZ
+        pct = f" {100 * secs / slept:.0f}%" if slept > 0 else ""
+        parts.append(f"{name} +{dc}/{secs:.0f}s{pct}")
+    log("SoC sleep entries/time: " + ", ".join(parts))
+    if deep == 0:
+        log("SoC never reached its deep states (aosd/cxsd/ddr unchanged): kernel-side, not the EC")
+
+
+# --------------------------------------------------------------------------
+# Commands
+# --------------------------------------------------------------------------
+
+def fan_line(ec):
+    # (C6:10 bit 7 stays set at 0 rpm, so only the speed is shown)
+    try:
+        rpm, _ = ec.fan()
+        host, _ = ec.temps()
+        return f"fan {rpm:5d} rpm  EC uses {host:3d} degC, real {die_temp_c()} degC"
+    except OSError as e:
+        return f"EC read error: {e.strerror}"
+
+
+def cmd_fanwatch(ec, secs):
+    for i in range(secs):
+        log(f"  {i + 1:3d}s  {fan_line(ec)}")
+        time.sleep(1)
+
+
+def push_repeated(ec, t, times, gap):
+    """The EC follows repeated pushes within ~2 s but a value written once only
+    after minutes (fan-test 22:00 vs fan-load-test 22:12), so write it a few times."""
+    for i in range(times):
+        ec.push_temp(t)
+        if i < times - 1:
+            time.sleep(gap)
+
+
+def cmd_temp_fallback(ec):
+    """Give the EC 75 degC (its boot value) and keep pushing until the fan spins,
+    at most 10 s, so the fan is never left stopped with nothing updating the EC."""
+    try:
+        for i in range(10):
+            ec.push_temp(EC_TEMP_FALLBACK)
+            time.sleep(1)
+            rpm, _ = ec.fan()
+            if rpm > 0 and i >= 1:
+                break
+        log(f"EC CPU temperature set back to {EC_TEMP_FALLBACK} degC (fan fallback): fan {rpm} rpm")
+    except OSError as e:
+        log(f"could not restore the fallback temperature: {e.strerror}")
+
+
+def cmd_temp_daemon(ec, args):
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    if not ec.dry:
+        os.makedirs(STATE_DIR, exist_ok=True)
+        with open(DAEMON_PID, "w") as f:
+            f.write(f"{os.getpid()}\n")
+    end = time.monotonic() + args.duration if args.duration else None
+    log(f"pushing the CPU temperature to the EC every {TEMP_INTERVAL:g} s"
+        + (f" for {args.duration} s" if args.duration else ""))
+    err = None
+    t0 = time.monotonic()
+    try:
+        while end is None or time.monotonic() < end:
+            t = die_temp_c()
+            if t is not None and not os.path.exists(SLEEP_FLAG):
+                try:
+                    ec.push_temp(t)
+                    if err:
+                        log("EC reachable again")
+                    err = None
+                except OSError as e:
+                    if err != e.errno:
+                        log(f"temperature push failed: {e.strerror}")
+                    err = e.errno
+            if args.verbose:
+                log(f"  {time.monotonic() - t0:5.0f}s  {fan_line(ec)}")
+            time.sleep(TEMP_INTERVAL)
+    finally:
+        cmd_temp_fallback(ec)
+        if not ec.dry:
+            with contextlib.suppress(OSError):
+                os.unlink(DAEMON_PID)
+
+
+def push_sleep_temp(ec):
+    """Nothing updates the EC while suspended, so leave it a value that stops the fan:
+    the SoC's idle temperature (board thermistors / die, whichever is lower), capped at
+    SLEEP_TEMP_MAX. Idle is often 41-44 degC, inside the band where a running fan keeps
+    going at its lowest step, so without the cap it ran all night.
+    The cap costs no protection: the CPUs are off, and a frozen value could never restart a
+    stopped fan anyway (that takes ~70 degC). On wake the post hook pushes the real value."""
+    try:
+        _, therm = ec.temps()
+        die = die_temp_c()
+        board = [t for t in therm if 0 < t < 120]
+        t = max(board) if board else die
+        if t is None:
+            t = SLEEP_TEMP_MAX
+        if die is not None:
+            t = min(t, die)
+        t = min(t, SLEEP_TEMP_MAX)
+        # keep pushing until the fan has stopped (the EC reacts in ~2-4 s), at most ~6 s
+        start = time.monotonic()
+        i = 0
+        while True:
+            ec.push_temp(t)
+            time.sleep(0.7)
+            rpm, _ = ec.fan()
+            if (rpm == 0 and i >= 1) or time.monotonic() - start > 6:
+                break
+            i += 1
+        took = time.monotonic() - start
+        state = "stopped" if rpm == 0 else f"still {rpm} rpm"
+        log(f"EC CPU temperature for sleep: {t} degC (die {die}, board {'/'.join(map(str, therm))}); "
+            f"fan {state} after {took:.1f} s")
+    except OSError as e:
+        log(f"sleep temperature push failed: {e.strerror}")
+
+
+def cmd_selftest(ec, args):
+    def watch(label, secs):
+        for i in range(secs):
+            log(f"  [{label:<10}] {i + 1:2d}s  {fan_line(ec)}")
+            time.sleep(1)
+
+    def banner(text):
+        log("")
+        log("=" * 72)
+        log(f"{time.strftime('%H:%M:%S')}  {text}")
+        log("=" * 72)
+
+    banner("SELFTEST. The laptop stays awake the whole time (about 75 s).\n"
+           "Watch the KEYBOARD BACKLIGHT and listen to the FAN at each stage.\n"
+           "The screen should stay on. Ctrl+C at any point sends the exit notifications.")
+    if not args.yes:
+        input("Press Enter to start... ")
+    ec.status()
+    watch("baseline", 5)
+    try:
+        banner("STAGE 1/3: EC told 'display off'. Backlight? Fan?")
+        ec.notify("display", 0)
+        watch("display=0", 15)
+        banner("STAGE 2/3: + 'Modern Standby entry'. Backlight? Fan?")
+        ec.notify("standby", 1)
+        watch("standby=1", 15)
+        banner("STAGE 3/3: + 'lowest power entry'. Backlight? Fan? (touch the touchpad: still works?)")
+        ec.notify("lowpower", 1)
+        watch("lowpower=1", 15)
+    finally:
+        banner("EXIT: lowest power exit, standby exit, display on")
+        ec.sequence(EXIT)
+    watch("after exit", 10)
+    banner("STAGE 4: keyboard backlight via HID: off for 5 s, then level 3 (brightest)")
+    try:
+        kbd_set(0)
+        time.sleep(5)
+        kbd_set(KBD_DEFAULT)
+    except (OSError, SystemExit) as e:
+        log(f"HID keyboard backlight FAILED: {e}")
+    ec.status()
+    banner("DONE. Please report: at which stage (if any) the backlight went off and\n"
+           "came back, whether the fan slowed/stopped, and whether stage 4 worked.")
+
+
+def cmd_hook(ec, phase, dry):
+    snap_file = os.path.join(STATE_DIR, "pre.json")
+    if phase == "pre":
+        if not dry:
+            try:
+                os.makedirs(STATE_DIR, exist_ok=True)
+                open(SLEEP_FLAG, "w").close()           # temp-daemon stops pushing
+                with open(snap_file, "w") as f:
+                    json.dump(snapshot(), f)
+            except Exception as e:      # never block suspend
+                log(f"snapshot failed: {e}")
+        try:
+            kbd_set(0, dry)
+        except (OSError, SystemExit) as e:
+            log(f"keyboard backlight off failed: {e}")
+        if ec:
+            push_sleep_temp(ec)
+            ec.sequence(ENTER)
+        return
+
+    if ec:
+        try:                            # what the fan did while asleep
+            rpm, _ = ec.fan()
+            log(f"fan at wake: {rpm} rpm")
+        except OSError as e:
+            log(f"fan at wake: read failed ({e.strerror})")
+        ec.sequence(EXIT)
+        try:
+            # with the daemon: real temperature now, it takes over again;
+            # without it: back to the boot value so the fan never ends up starved
+            t = die_temp_c() if daemon_running() else EC_TEMP_FALLBACK
+            if t is not None:
+                ec.push_temp(t)
+        except OSError as e:
+            log(f"temperature push after wake failed: {e.strerror}")
+    if not dry:
+        with contextlib.suppress(OSError):
+            os.unlink(SLEEP_FLAG)
+    try:
+        kbd_set(kbd_saved_level(), dry)
+    except (OSError, SystemExit) as e:
+        log(f"keyboard backlight restore failed: {e}")
+    try:
+        if not dry:
+            with open(snap_file) as f:
+                pre = json.load(f)
+            report(pre, snapshot())
+    except Exception as e:
+        log(f"sleep report unavailable: {e}")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--dry-run", action="store_true", help="print traffic, send nothing")
+    p.add_argument("-y", "--yes", action="store_true", help="selftest: don't wait for Enter")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status")
+    f = sub.add_parser("fanwatch")
+    f.add_argument("seconds", type=int)
+    d = sub.add_parser("temp-daemon")
+    d.add_argument("--verbose", action="store_true", help="log fan and temperatures each tick")
+    d.add_argument("--duration", type=int, default=0, help="stop after N seconds (default: run forever)")
+    sub.add_parser("temp-fallback")
+    sub.add_parser("standby-enter")
+    sub.add_parser("standby-exit")
+    n = sub.add_parser("notify")
+    n.add_argument("name", choices=sorted(NOTIFY))
+    n.add_argument("value", type=int, choices=(0, 1))
+    k = sub.add_parser("kbd")
+    k.add_argument("level", type=int, choices=range(KBD_MAX + 1))
+    s = sub.add_parser("socstats")
+    s.add_argument("action", nargs="?", choices=("show", "save", "report"), default="show")
+    sub.add_parser("selftest")
+    h = sub.add_parser("hook")
+    h.add_argument("phase", choices=("pre", "post"))
+    args = p.parse_args()
+
+    if not args.dry_run and os.geteuid() != 0:
+        raise SystemExit("needs root (or use --dry-run)")
+    check_machine()
+
+    if args.cmd == "kbd":
+        kbd_set(args.level, args.dry_run)
+        if not args.dry_run:
+            kbd_save_level(args.level)
+        return
+    if args.cmd == "socstats":
+        if args.action == "show":
+            for name, v in read_socstats().items():
+                log(f"--- {name}\n{v['raw']}")
+        elif args.action == "save":
+            os.makedirs(STATE_DIR, exist_ok=True)
+            with open(os.path.join(STATE_DIR, "manual.json"), "w") as f:
+                json.dump(snapshot(), f)
+            log("saved")
+        else:
+            with open(os.path.join(STATE_DIR, "manual.json")) as f:
+                report(json.load(f), snapshot())
+        return
+    if args.cmd == "hook":              # never let one failure skip the other steps
+        try:
+            ec = Ec(args.dry_run)
+        except (OSError, SystemExit) as e:
+            log(f"EC unavailable: {e}")
+            ec = None
+        cmd_hook(ec, args.phase, args.dry_run)
+        return
+
+    ec = Ec(args.dry_run)
+    if args.cmd == "status":
+        ec.status()
+    elif args.cmd == "fanwatch":
+        cmd_fanwatch(ec, args.seconds)
+    elif args.cmd == "temp-daemon":
+        cmd_temp_daemon(ec, args)
+    elif args.cmd == "temp-fallback":
+        cmd_temp_fallback(ec)
+    elif args.cmd == "standby-enter":
+        sys.exit(0 if ec.sequence(ENTER) else 1)
+    elif args.cmd == "standby-exit":
+        sys.exit(0 if ec.sequence(EXIT) else 1)
+    elif args.cmd == "notify":
+        sys.exit(0 if ec.notify(args.name, args.value) else 1)
+    elif args.cmd == "selftest":
+        cmd_selftest(ec, args)
+
+
+if __name__ == "__main__":
+    main()

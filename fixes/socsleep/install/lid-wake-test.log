@@ -1,0 +1,36 @@
+== Sat Nov 21 05:15:11 PM IST 2026  kernel 7.3.4-300.fc45.aarch64  battery Discharging 93%
+== lid input /dev/input/event4: open, lid IRQ 130, dp_hs_phy_1 IRQ 165
+== all four providers synced, a400000.usb wakeup disabled
+
+== A: lid open, lid wakeup OFF
+################################################################################
+## A: suspending in 10 s. Leave it asleep for AT LEAST 3 MINUTES with the lid
+## OPEN, then wake it with a KEY PRESS (not the lid, not the power button).
+################################################################################
+== A: back after 73 s wall clock, lid now open
+   slept 59 s (deep)
+   SoC sleep entries/time: adsp +1453/60s 102%, aosd +590/54s 90%, apss +1/59s 100%, cxsd +915/55s 92%, ddr +915/55s 93%, ddr_stats +1830/327s 551%
+   last wakeup IRQ: 121 msmgpio 67 Level hid-over-i2c
+   lid IRQ fired 0x, dp_hs_phy_1 0x
+   logind: suspend requested from client PID 20845 ('systemctl') (unit session-c10.scope)...
+   logind: The system will suspend now!
+   logind: Operation 'suspend' finished.
+
+== B: lid wakeup back ON
+################################################################################
+## B: CLOSE THE LID now. Keep it closed for AT LEAST 3 MINUTES, then open it.
+## Don't press any key. The script waits up to 2 minutes for the lid suspend.
+################################################################################
+== B: back after 110 s wall clock, lid now open
+   slept 82 s (deep), battery -0.01 Wh = 0.53 W average
+   SoC sleep entries/time: adsp +1805/81s 100%, aosd +811/74s 90%, apss +1/82s 100%, cxsd +1266/75s 92%, ddr +1266/76s 93%, ddr_stats +2532/110s 134%
+   last wakeup IRQ: 130 msmgpio 92 Edge lid
+   lid IRQ fired 2x, dp_hs_phy_1 0x
+   logind: Lid closed.
+   logind: suspend requested from client PID 1690 ('org_kde_powerde') (unit user@1000.service)...
+   logind: The system will suspend now!
+   logind: Lid opened.
+   logind: Operation 'suspend' finished.
+
+== done. gpio-keys wakeup: enabled, a400000.usb wakeup: disabled (until reboot)
+   Log: /home/brittosaji/playground/zenbook-a14-socsleep/install/lid-wake-test.log

@@ -1,6 +1,4 @@
-# local scratch git tree (the changes are exported to kernel/*.patch) and build output
-kernel-src/tree/
-kernel-src/build-*/
+# build output
 *.o
 *.ko.unsigned
 *.mod

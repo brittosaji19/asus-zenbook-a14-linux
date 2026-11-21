@@ -1,0 +1,123 @@
+# zenbook-a14: every Zenbook A14 (UX3407QA) Linux workaround, in one tree
+
+Each fix lives in `fixes/<FIX>/` (sources, tests, notes). The `zenbook-a14` script at the top is
+the one place you enable, disable and rebuild them from.
+
+```
+zenbook-a14 status
+sudo zenbook-a14 enable  [FIX...] [--variant V]
+sudo zenbook-a14 disable [FIX...]
+zenbook-a14 rebuild [KERNEL] [FIX...]        # as your user, not with sudo
+```
+
+| FIX | what | directory | per kernel |
+|---|---|---|---|
+| poweroff | Shut Down really powers off (PSCI SYSTEM_OFF module) | fixes/poweroff | yes |
+| lid | closing the lid suspends on 7.3 (lid IRQ dual-edge fix) | fixes/lid | yes |
+| ec | fan follows the real CPU temperature; EC told about suspend | fixes/ec | no |
+| socsleep | SoC reaches deep sleep: stuck sync_state() forced, two false wake sources off | fixes/socsleep | no |
+| fnkeys | Fn keys: brightness, keyboard backlight, touchpad toggle | fixes/fnkeys | no |
+| speaker | DSP speaker protection, volume ceiling kept (stage A) | fixes/speaker | yes |
+| speaker-stage-b | ceiling lifted under calibrated protection | fixes/speaker | yes |
+| camera | front camera (CAMSS, CCI, OV02C10, DT overlay) | fixes/camera | yes |
+
+## Layout
+```
+zenbook-a14                  the CLI
+fixes/<FIX>/                 one fix: README, sources, install/ (scripts, units, tests + logs)
+fixes/<FIX>/kernels/<KVER>/  everything built for one Fedora kernel (only the per-kernel fixes)
+```
+`<KVER>` is the full Fedora release (`uname -r`, e.g. `7.3.4-300.fc45.aarch64`). What a kernel dir
+holds:
+
+| fix | kernels/<KVER>/ | kernels so far |
+|---|---|---|
+| poweroff | `zenbook_psci_poweroff.ko` | 7.3.4-300.fc45 |
+| lid | `zenbook_lid_fix.ko`, or `NOT-NEEDED` once upstream has the fix | 7.3.4-300.fc45 |
+| speaker | `patches/`, `BASE`, `modules/`, `stageB/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44, 7.3.3-200.fc44, 7.3.3-300.fc45, 7.3.4-300.fc45 |
+| camera | `patches/`, `BASE`, `modules/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44 |
+
+`BASE` is the upstream tag the series applies to. `vanilla/` holds the unpatched BASE sources of
+the patched files. The kernel-independent fixes (ec, socsleep, fnkeys) have no `kernels/`.
+
+Until 2026-11-22 the fixes were separate folders (`~/playground/zenbook-a14-*`, the CLI in
+`~/playground/zenbook-a14/`). Speaker and camera were git repos. Their history is replayed in this
+repo (commits prefixed `speaker:` / `camera:`).
+
+- **enable** with no FIX does poweroff lid ec socsleep fnkeys, plus speaker / speaker-stage-b / camera if
+  they are already set up. It never makes a new speaker or camera choice for you.
+  - poweroff and lid are installed for every installed kernel they have a build for
+    (`fixes/<FIX>/kernels/<kernel>/`).
+  - speaker and camera use their own scripts (`fixes/speaker/install/install.sh`,
+    `install/stageB/stageB-enable.sh`, `fixes/camera/install/camera-enable.sh`). Those install the
+    running kernel's bundle from `kernels/$(uname -r)/` only, and need a reboot.
+  - A first speaker install needs `--variant ftm|test|production`. speaker-stage-b takes
+    `--variant thermaltest-cal|production-cal80|production-cal`. See the speaker README before
+    using stage B.
+- **disable** with no FIX removes everything (for all kernels) and goes back to stock Fedora.
+- **rebuild** defaults to the newest installed kernel (it needs `kernel-devel` for it) and to
+  poweroff lid speaker camera. ec, socsleep and fnkeys have nothing to build.
+
+## After a kernel update
+```
+sudo dnf install kernel-devel-<new>   # if dnf didn't already
+zenbook-a14 rebuild                   # builds for the newest installed kernel
+sudo zenbook-a14 enable               # poweroff + lid are now ready for the new kernel's first boot
+sudo systemctl reboot
+sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera if set up (another reboot)
+```
+
+## What rebuild checks before it builds
+- **Source:** a sparse checkout (~14 MB) of the matching stable tag (`7.3.4-300.fc45` → `v7.3.4`)
+  from the GitHub mirror. Its commit must equal what kernel.org reports for the tag. The checkout
+  is cached in `~/.cache/zenbook-a14/src/`.
+- **lid:** the module copies private struct layouts. `module/LAYOUT-SOURCES` holds the blob ids
+  of the pinctrl files they came from. If those changed, rebuild stops and saves the diff. If
+  upstream sets `wakeirq_dual_edge_errata`, the fix is marked not needed for that kernel.
+- **speaker, camera:** the patches come from `kernels/<kernel>/patches/` if that exists (ported by
+  hand, or built before), else from the newest kernel dir. Every file a patch touches must be
+  byte-identical to the version the patches were written for (the `index` lines in the patches;
+  base tag in `BASE`). If not, rebuild stops and writes
+  `~/.cache/zenbook-a14/work/<kernel>/<fix>-upstream.diff`. The patches then need porting and
+  review by hand: put the ported series in `kernels/<kernel>/patches/`, its tag in
+  `kernels/<kernel>/BASE`, and rebuild. Nothing in the tree is changed before that.
+- When the gate passes, rebuild then:
+  - builds the unpatched sources and requires the code (.text .data .init.text .exit.text) to be
+    identical to Fedora's shipped modules, so a patched module can't silently drop a Fedora change;
+  - builds stage A (patches 0001-0013), stage B (0001-0014), the patched camera drivers and the
+    overlay modules;
+  - only then writes `kernels/<kernel>/`: the modules, a copy of the patches + BASE they were
+    built from, and `SHA256SUMS` (which the installers check). Other kernels' dirs are never
+    touched. Commit the new dir once it's verified.
+- Builds run in `~/.cache/zenbook-a14/work/<kernel>/`, never inside the tree. kbuild's `clean`
+  deletes every .ko under M=, which wiped poweroff's module bundle once on 2026-11-19
+  (restored byte-identical).
+
+## Verified 2026-11-19 (kernel 7.3.4-300.fc45)
+- `rebuild`: poweroff and lid built (lid: pinctrl layouts unchanged since v7.3.3). The new builds'
+  code is identical to the installed modules.
+- speaker: **stopped**. 7.3.4 changed wsa884x.c (temperature valid range), q6apm.c / q6apm-dai.c
+  (hw pointer), and topology.c (upstream now has its own module-config blob fix, overlapping
+  patch 0005). The patches need porting to v7.3.4. Until then: stock audio with the ceiling.
+  - 2026-11-21: ported (`BASE` = v7.3.4). 0005 was re-ported over upstream's blob fix,
+    which reads the blob size differently (see the speaker README). The other 13 patches were
+    unchanged. `rebuild 7.3.4-300.fc45.aarch64 speaker` passes and the bundle is built for
+    7.3.4. It has not been booted yet.
+- camera: **stopped**. camss.c and camss-vfe.c changed since v7.2.15. Port needed.
+- Build recipes: unpatched v7.3.4 builds of all 4 speaker and 3 camera modules have code
+  identical to Fedora's. The patched speaker stage A/B (on v7.3.3) and both overlay modules
+  compile against the 7.3.4 headers. A patched module correctly fails the Fedora comparison.
+- `SHA256SUMS` regeneration reproduces the existing files byte for byte.
+
+## Verified 2026-11-22 (after the move to one tree)
+- `rebuild 7.3.4-300.fc45.aarch64` from the new tree: poweroff, lid and all 6 speaker modules are
+  byte-identical to the committed (installed) ones. Camera stops at the patch gate, as before, and
+  creates no kernel dir.
+- New-kernel patch selection (newest kernel's patches; a hand-ported `patches/` wins; a dir with
+  only patches isn't a bundle yet) tested on a copy.
+- `status` matches the old CLI except that it lists every kernel dir.
+
+## Not covered
+- Installing speaker/camera for a kernel that isn't running. Their scripts check the live device
+  tree, so they only run on the target kernel.
+- Automatic rebuilds on `dnf upgrade` (DKMS / kernel-install hook): not done; run `rebuild` yourself.

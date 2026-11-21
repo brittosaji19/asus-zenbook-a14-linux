@@ -1,0 +1,99 @@
+#!/usr/bin/python3 -I
+"""Fn-key helper for the ASUS Zenbook A14 (keyboard 0B05:0220) on kernels without hid-asus.
+
+Reads ASUS vendor reports (report id 0x5a) from the keyboard's hidraw node and:
+  * re-emits brightness / touchpad keys through a uinput virtual keyboard
+  * drives the keyboard backlight directly via the ASUS HID feature report
+"""
+import fcntl, glob, os, struct, sys
+
+KBD_HID_ID = "HID_ID=0018:00000B05:00000220"
+STATE_DIR = "/var/lib/asus-fnkeys"
+
+# Linux input event codes
+EV_SYN, EV_KEY = 0, 1
+KEY_BRIGHTNESSDOWN, KEY_BRIGHTNESSUP, KEY_F21 = 224, 225, 191   # F21 = touchpad toggle
+
+# ASUS vendor code -> key to emit
+KEYMAP = {
+    0x10: KEY_BRIGHTNESSDOWN,
+    0x20: KEY_BRIGHTNESSUP,
+    0x6b: KEY_F21,
+}
+KBD_LIGHT_TOGGLE = 0xc7          # cycles keyboard backlight 0 -> 1 -> 2 -> 3 -> 0
+IGNORED = {0x4e}                 # Fn+Esc: Fn lock is EC/ACPI-controlled, unreachable without ACPI
+
+def _ioc(d, t, nr, size): return (d << 30) | (size << 16) | (ord(t) << 8) | nr
+UI_SET_EVBIT  = _ioc(1, 'U', 100, 4)
+UI_SET_KEYBIT = _ioc(1, 'U', 101, 4)
+UI_DEV_SETUP  = _ioc(1, 'U', 3, 92)
+UI_DEV_CREATE = _ioc(0, 'U', 1, 0)
+def HIDIOCSFEATURE(n): return _ioc(3, 'H', 0x06, n)
+
+def find_hidraw():
+    for ue in glob.glob("/sys/class/hidraw/hidraw*/device/uevent"):
+        with open(ue) as f:
+            if KBD_HID_ID in f.read().split("\n"):
+                return "/dev/" + ue.split("/")[4]
+    sys.exit("ASUS keyboard 0B05:0220 not found")
+
+def make_uinput():
+    fd = os.open("/dev/uinput", os.O_WRONLY | os.O_NONBLOCK)
+    fcntl.ioctl(fd, UI_SET_EVBIT, EV_KEY)
+    for k in KEYMAP.values():
+        fcntl.ioctl(fd, UI_SET_KEYBIT, k)
+    setup = struct.pack("<HHHH80sI", 0x06, 0x0b05, 0x0220, 1, b"Asus Zenbook Fn keys", 0)
+    fcntl.ioctl(fd, UI_DEV_SETUP, setup)
+    fcntl.ioctl(fd, UI_DEV_CREATE)
+    return fd
+
+def emit(ufd, code):
+    for value in (1, 0):        # press, release
+        os.write(ufd, struct.pack("llHHi", 0, 0, EV_KEY, code, value))
+        os.write(ufd, struct.pack("llHHi", 0, 0, EV_SYN, 0, 0))
+
+def feature(fd, payload):
+    buf = bytearray(64)
+    buf[:len(payload)] = payload
+    fcntl.ioctl(fd, HIDIOCSFEATURE(len(buf)), buf)
+
+def set_kbd_light(fd, level):
+    feature(fd, b"\x5aASUS Tech.Inc.\x00")   # init handshake (harmless to repeat)
+    feature(fd, bytes([0x5a, 0xba, 0xc5, 0xc4, level]))
+    save("kbd-level", level)
+
+def save(name, value):
+    try:
+        os.makedirs(STATE_DIR, exist_ok=True)
+        with open(os.path.join(STATE_DIR, name), "w") as f: f.write(str(value))
+    except OSError:
+        pass
+
+def load(name, default, lo, hi):
+    try:
+        with open(os.path.join(STATE_DIR, name)) as f: return max(lo, min(hi, int(f.read().strip())))
+    except (OSError, ValueError):
+        return default
+
+def main():
+    dev = find_hidraw()
+    fd = os.open(dev, os.O_RDWR)
+    ufd = make_uinput()
+    level = load("kbd-level", 0, 0, 3)
+    set_kbd_light(fd, level)
+    print(f"asus-fnkeys: using {dev}, keyboard light level {level}", flush=True)
+    while True:
+        data = os.read(fd, 64)          # raises on device removal -> systemd restarts us
+        if len(data) < 2 or data[0] != 0x5a or data[1] == 0:
+            continue
+        code = data[1]
+        if code == KBD_LIGHT_TOGGLE:
+            level = (level + 1) % 4
+            set_kbd_light(fd, level)
+        elif code in KEYMAP:
+            emit(ufd, KEYMAP[code])
+        elif code not in IGNORED:
+            print(f"asus-fnkeys: unhandled code 0x{code:02x}", flush=True)
+
+if __name__ == "__main__":
+    main()

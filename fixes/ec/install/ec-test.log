@@ -1,0 +1,183 @@
+== Thu Nov 19 09:51:59 PM IST 2026  kernel 7.3.4-300.fc45.aarch64  BIOS UX3407QA.315  mem_sleep: s2idle [deep]
+EC i2c-4@0x5b: mailbox busy=0x00 pending event=0x00
+   fan: speed=3276 running=yes
+   temps (degC): host-pushed CPU=75 EC thermistors=40/39/40
+keyboard /dev/hidraw1 GET_FEATURE 0x5a: 
+== SoC sleep counters (qcom_stats)
+--- adsp
+Count: 107553
+Last Entered At: 25767104275
+Last Exited At: 25767086050
+Accumulated Duration: 16648055946
+--- adsp_island
+Count: 0
+Last Entered At: 0
+Last Exited At: 0
+Accumulated Duration: 0
+--- aosd
+Count: 0
+Last Entered At: 0
+Last Exited At: 0
+Accumulated Duration: 0
+--- apss
+Count: 11
+Last Entered At: 3265060530
+Last Exited At: 3571601683
+Accumulated Duration: 929136531
+--- cdsp
+Count: 6
+Last Entered At: 436055596
+Last Exited At: 436048266
+Accumulated Duration: 25394114767
+--- cdsp1
+
+--- cxsd
+Count: 0
+Last Entered At: 0
+Last Exited At: 0
+Accumulated Duration: 0
+--- dcp
+
+--- ddr
+Count: 0
+Last Entered At: 0
+Last Exited At: 0
+Accumulated Duration: 0
+--- ddr_stats
+DDR LPM Stat Name:0xd4	count:0	Duration (ticks):0
+DDR LPM Stat Name:0xd3	count:0	Duration (ticks):0
+DDR LPM Stat Name:0x11	count:0	Duration (ticks):0
+DDR LPM Stat Name:0xd0	count:0	Duration (ticks):0
+DDR Freq 200Mhz:	CP IDX:1	count:1	Duration (ticks):0
+DDR Freq 547Mhz:	CP IDX:2	count:1	Duration (ticks):0
+DDR Freq 768Mhz:	CP IDX:3	count:1	Duration (ticks):0
+DDR Freq 1555Mhz:	CP IDX:4	count:1	Duration (ticks):0
+DDR Freq 1708Mhz:	CP IDX:5	count:1	Duration (ticks):0
+DDR Freq 2092Mhz:	CP IDX:6	count:1	Duration (ticks):0
+DDR Freq 2736Mhz:	CP IDX:7	count:1	Duration (ticks):0
+DDR Freq 3187Mhz:	CP IDX:8	count:1	Duration (ticks):0
+DDR Freq 3686Mhz:	CP IDX:9	count:1	Duration (ticks):0
+DDR Freq 4224Mhz:	CP IDX:10	count:1	Duration (ticks):0
+--- display
+
+--- gpdsp0
+
+--- gpdsp1
+
+--- gpu
+
+--- modem
+
+--- slpi
+
+--- slpi_island
+
+--- soccp
+
+--- wpss
+
+
+========================================================================
+21:51:59  SELFTEST. The laptop stays awake the whole time (about 75 s).
+Watch the KEYBOARD BACKLIGHT and listen to the FAN at each stage.
+The screen should stay on. Ctrl+C at any point sends the exit notifications.
+========================================================================
+Press Enter to start... EC i2c-4@0x5b: mailbox busy=0x00 pending event=0x00
+   fan: speed=3322 running=yes
+   temps (degC): host-pushed CPU=75 EC thermistors=40/39/39
+  [baseline  ]  1s  fan speed  3322  running=yes
+  [baseline  ]  2s  fan speed  3317  running=yes
+  [baseline  ]  3s  fan speed  3312  running=yes
+  [baseline  ]  4s  fan speed  3302  running=yes
+  [baseline  ]  5s  fan speed  3307  running=yes
+
+========================================================================
+21:52:11  STAGE 1/3: EC told 'display off'. Backlight? Fan?
+========================================================================
+EC display=0  [ECCW 0x02,0x81,0] ok
+  [display=0 ]  1s  fan speed  3327  running=yes
+  [display=0 ]  2s  fan speed  3332  running=yes
+  [display=0 ]  3s  fan speed  3281  running=yes
+  [display=0 ]  4s  fan speed  3252  running=yes
+  [display=0 ]  5s  fan speed  3297  running=yes
+  [display=0 ]  6s  fan speed  3317  running=yes
+  [display=0 ]  7s  fan speed  3317  running=yes
+  [display=0 ]  8s  fan speed  3312  running=yes
+  [display=0 ]  9s  fan speed  3297  running=yes
+  [display=0 ] 10s  fan speed  3312  running=yes
+  [display=0 ] 11s  fan speed  3327  running=yes
+  [display=0 ] 12s  fan speed  3312  running=yes
+  [display=0 ] 13s  fan speed  3291  running=yes
+  [display=0 ] 14s  fan speed  3297  running=yes
+  [display=0 ] 15s  fan speed  3302  running=yes
+
+========================================================================
+21:52:26  STAGE 2/3: + 'Modern Standby entry'. Backlight? Fan?
+========================================================================
+EC standby=1  [ECCW 0x02,0x85,1] ok
+  [standby=1 ]  1s  fan speed  3327  running=yes
+  [standby=1 ]  2s  fan speed  3312  running=yes
+  [standby=1 ]  3s  fan speed  3297  running=yes
+  [standby=1 ]  4s  fan speed  3302  running=yes
+  [standby=1 ]  5s  fan speed  3312  running=yes
+  [standby=1 ]  6s  fan speed  3327  running=yes
+  [standby=1 ]  7s  fan speed  3317  running=yes
+  [standby=1 ]  8s  fan speed  3286  running=yes
+  [standby=1 ]  9s  fan speed  3302  running=yes
+  [standby=1 ] 10s  fan speed  3317  running=yes
+  [standby=1 ] 11s  fan speed  3317  running=yes
+  [standby=1 ] 12s  fan speed  3307  running=yes
+  [standby=1 ] 13s  fan speed  3291  running=yes
+  [standby=1 ] 14s  fan speed  3307  running=yes
+  [standby=1 ] 15s  fan speed  3327  running=yes
+
+========================================================================
+21:52:41  STAGE 3/3: + 'lowest power entry'. Backlight? Fan? (touch the touchpad: still works?)
+========================================================================
+EC lowpower=1  [ECCW 0x02,0x84,1] ok
+  [lowpower=1]  1s  fan speed  3312  running=yes
+  [lowpower=1]  2s  fan speed  3302  running=yes
+  [lowpower=1]  3s  fan speed  3317  running=yes
+  [lowpower=1]  4s  fan speed  3317  running=yes
+  [lowpower=1]  5s  fan speed  3322  running=yes
+  [lowpower=1]  6s  fan speed  3327  running=yes
+  [lowpower=1]  7s  fan speed  3327  running=yes
+  [lowpower=1]  8s  fan speed  3312  running=yes
+  [lowpower=1]  9s  fan speed  3312  running=yes
+  [lowpower=1] 10s  fan speed  3322  running=yes
+  [lowpower=1] 11s  fan speed  3322  running=yes
+  [lowpower=1] 12s  fan speed  3322  running=yes
+  [lowpower=1] 13s  fan speed  3322  running=yes
+  [lowpower=1] 14s  fan speed  3317  running=yes
+  [lowpower=1] 15s  fan speed  3317  running=yes
+
+========================================================================
+21:52:56  EXIT: lowest power exit, standby exit, display on
+========================================================================
+EC lowpower=0  [ECCW 0x02,0x84,0] ok
+EC standby=0  [ECCW 0x02,0x85,0] ok
+EC display=1  [ECCW 0x02,0x81,1] ok
+  [after exit]  1s  fan speed  3312  running=yes
+  [after exit]  2s  fan speed  3317  running=yes
+  [after exit]  3s  fan speed  3312  running=yes
+  [after exit]  4s  fan speed  3297  running=yes
+  [after exit]  5s  fan speed  3297  running=yes
+  [after exit]  6s  fan speed  3312  running=yes
+  [after exit]  7s  fan speed  3317  running=yes
+  [after exit]  8s  fan speed  3312  running=yes
+  [after exit]  9s  fan speed  3286  running=yes
+  [after exit] 10s  fan speed  3302  running=yes
+
+========================================================================
+21:53:06  STAGE 4: keyboard backlight via HID: off for 5 s, then level 3 (brightest)
+========================================================================
+keyboard backlight -> 0
+keyboard backlight -> 3
+EC i2c-4@0x5b: mailbox busy=0x00 pending event=0x00
+   fan: speed=3312 running=yes
+   temps (degC): host-pushed CPU=75 EC thermistors=38/37/38
+
+========================================================================
+21:53:11  DONE. Please report: at which stage (if any) the backlight went off and
+came back, whether the fan slowed/stopped, and whether stage 4 worked.
+========================================================================

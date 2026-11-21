@@ -1,0 +1,6 @@
+61c354d797889b74a88c4c5b6d68e0e8b1f01e5876aeeba129000a7e9e240a85  ./modules/q6apm-dai.ko
+759a311d1980f8ed9b77ca9a7385e376cb56e2b0a9476424d505c3680cac13b4  ./modules/snd-q6apm.ko
+b627124669a0d728b1080200a1f2e55b1209e9bee0e180b8846b7c9dfa80fc32  ./modules/snd-soc-wsa884x.ko
+3c3d1e3fce1901ead4f56bd1acc0b8c5ab429d6eec5f9b5aa12dbaa5a83375f8  ./modules/snd-soc-x1e80100.ko
+ddf8b3e20f7b10e34f32edcc970889672991e0d6773706dbc3af3c416688d358  ./modules/zenbook_sp_overlay.ko
+77f0c12029d47b25687ab24aa4b6e0e4332dc9c3b9a7035a6d3f20cf904d13ae  ./stageB/snd-soc-x1e80100.ko

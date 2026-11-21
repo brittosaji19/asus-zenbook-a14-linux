@@ -1,5 +1,7 @@
 # Zenbook A14 (UX3407QA, X1P42100 "Purwa") front camera on Fedora 7.2.15: work in progress
 
+> Managed by `../../zenbook-a14` (enable / disable / rebuild for a new kernel); see `../../README.md`.
+
 The RGB webcam is an **OmniVision OV02C10** (CCI1 bus 1 @0x36, CSIPHY4, 2 lanes @400 MHz, MCLK4
 19.2 MHz). The IR camera (Himax HM1092 on CSIPHY0) is out of scope: it needs a new driver plus a
 700 mA IR flash.
@@ -62,10 +64,17 @@ checked against 7.2's pinctrl-x1e80100.c.
   LED will NOT light while the camera is on.
 
 ## Test / undo
-- `sudo install/camera-test.sh`: installs modules into `updates/zenbook-cam/`, checks that the camera
+- `sudo install/camera-test.sh`: installs `kernels/<running kernel>/modules/` into `updates/zenbook-cam/`, checks that the camera
   pins are unclaimed, runs `sync`, loads the overlay, and logs to `install/camera-test-*.log`.
 - `sudo install/camera-test.sh unload` removes the overlay. A reboot also clears everything (no autoload).
-- Full removal: `sudo rm -r /lib/modules/7.2.15-200.fc44.aarch64/updates/zenbook-cam && sudo depmod -a`
+- Full removal: `sudo ../../zenbook-a14 disable camera` (every kernel).
+
+## Per-kernel bundles
+`kernels/<kernel>/`: `patches/` (the series), `BASE` (the upstream tag it applies to), `modules/`
+(qcom-camss, i2c-qcom-cci, ov02c10, zenbook_cam_overlay), `SHA256SUMS`, `vanilla/` (unpatched BASE
+sources, plus `objs.txt`). Only 7.2.15-200.fc44 exists. camss.c and camss-vfe.c changed by v7.3.4,
+so `zenbook-a14 rebuild 7.3.4-300.fc45.aarch64 camera` stops at the patch gate: port the series into
+`kernels/7.3.4-300.fc45.aarch64/patches/` with `BASE` = v7.3.4, then rebuild.
 
 ## Sources (patchwork.kernel.org series ids)
 Purwa CAMSS v5 1182190 · Hamoa camera DTSI v7 1167605 / v3 1072868 · Purwa videocc/camcc v5 1090801

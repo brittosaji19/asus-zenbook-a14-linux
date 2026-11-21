@@ -1,0 +1,15 @@
+[Unit]
+Description=Zenbook A14: report the CPU temperature to the EC (fan control)
+Documentation=file:///home/brittosaji/playground/zenbook-a14/fixes/ec/README.md
+
+[Service]
+Type=simple
+SyslogIdentifier=zenbook-a14-ec
+ExecStart=/usr/local/sbin/zenbook-a14-ec temp-daemon
+# also after a crash: give the EC its boot value back so the fan never stays starved
+ExecStopPost=-/usr/local/sbin/zenbook-a14-ec temp-fallback
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

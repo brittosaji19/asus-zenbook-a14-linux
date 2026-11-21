@@ -1,0 +1,11 @@
+[Unit]
+Description=ASUS Zenbook A14 Fn keys (brightness, keyboard backlight, touchpad toggle)
+After=systemd-udevd.service
+
+[Service]
+ExecStart=/usr/local/sbin/asus-fnkeys
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

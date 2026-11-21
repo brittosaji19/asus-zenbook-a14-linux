@@ -1,0 +1,685 @@
+== Sat Nov 21 04:58:39 PM IST 2026  kernel 7.3.4-300.fc45.aarch64  BIOS UX3407QA.315
+== providers waiting for sync_state() (and the consumer links holding them)
+   platform/soc@0/3d90000.clock-controller
+      available: platform:3d6a000.gmu
+   platform/soc@0/1700000.interconnect
+      available: platform:1dfa000.crypto
+   platform/soc@0/100000.clock-controller
+      available: platform:3d6a000.gmu
+   platform/interconnect-1
+      available: platform:1dfa000.crypto
+== baseline: qcom_stats
+   adsp       Count: 1349226 Last Entered At: 259374468953 Last Exited At: 259374450583 Accumulated Duration: 209487414681 
+   adsp_island Count: 0 Last Entered At: 0 Last Exited At: 0 Accumulated Duration: 0 
+   aosd       Count: 0 Last Entered At: 0 Last Exited At: 0 Accumulated Duration: 0 
+   apss       Count: 154 Last Entered At: 217099957867 Last Exited At: 250765426759 Accumulated Duration: 208331860358 
+   cdsp       Count: 6 Last Entered At: 405643108 Last Exited At: 405635967 Accumulated Duration: 258997967270 
+   cdsp1      
+   cxsd       Count: 0 Last Entered At: 0 Last Exited At: 0 Accumulated Duration: 0 
+   dcp        
+   ddr        Count: 0 Last Entered At: 0 Last Exited At: 0 Accumulated Duration: 0 
+   ddr_stats  DDR LPM Stat Name:0xd4	count:0	Duration (ticks):0 DDR LPM Stat Name:0xd3	count:0	Duration (ticks):0 DDR LPM Stat Name:0x11	count:0	Duration (ticks):0 DDR LPM Stat Name:0xd0	count:0	Duration (ticks):0 DDR Freq 200Mhz:	CP IDX:1	count:1	Duration (ticks):0 DDR Freq 547Mhz:	CP IDX:2	count:1	Duration (ticks):0 DDR Freq 768Mhz:	CP IDX:3	count:1	Duration (ticks):0 DDR Freq 1555Mhz:	CP IDX:4	count:1	Duration (ticks):0 DDR Freq 1708Mhz:	CP IDX:5	count:1	Duration (ticks):0 DDR Freq 2092Mhz:	CP IDX:6	count:1	Duration (ticks):0 DDR Freq 2736Mhz:	CP IDX:7	count:1	Duration (ticks):0 DDR Freq 3187Mhz:	CP IDX:8	count:1	Duration (ticks):0 DDR Freq 3686Mhz:	CP IDX:9	count:1	Duration (ticks):0 DDR Freq 4224Mhz:	CP IDX:10	count:1	Duration (ticks):0 
+   display    
+   gpdsp0     
+   gpdsp1     
+   gpu        
+   modem      
+   slpi       
+   slpi_island 
+   soccp      
+   wpss       
+== baseline: interconnect nodes at INT_MAX (boot floor): 65 of 152
+   nodes with a vote (avg / peak kBps):
+     qup0_core_master@interconnect-0              2147483647   2147483647
+     qup1_core_master@interconnect-0              2147483647   2147483647
+     qup2_core_master@interconnect-0              2147483647   2147483647
+     qup0_core_slave@interconnect-0               2147483647   2147483647
+     qup1_core_slave@interconnect-0               2147483647   2147483647
+     qup2_core_slave@interconnect-0               2147483647   2147483647
+     llcc_mc@interconnect-1                       2150825376   2147483647
+     ebi@interconnect-1                           2150825376   2147483647
+     qnm_gemnoc_cnoc@1500000.interconnect         2147486647   2147483647
+     qnm_gemnoc_pcie@1500000.interconnect         2147483647   2147483647
+     qss_cfg@1500000.interconnect                 2147486647   2147483647
+     xs_pcie_4@1500000.interconnect               2147483647   2147483647
+     xs_pcie_6a@1500000.interconnect              2147483647   2147483647
+     qsm_cfg@1600000.interconnect                 2147486647   2147483647
+     qhs_display_cfg@1600000.interconnect         2147483647   2147483647
+     qhs_qup0@1600000.interconnect                2147483647   2147483647
+     qhs_qup1@1600000.interconnect                2147483647   2147483647
+     qhs_qup2@1600000.interconnect                2147483647   2147483647
+     qhs_usb3_0_cfg@1600000.interconnect          2147483647   2147483647
+     qhs_usb3_1_cfg@1600000.interconnect          2147483647   2147483647
+     qhs_usb3_mp_cfg@1600000.interconnect         2147483647   2147483647
+     qnm_aggre1_noc@1680000.interconnect          2147483647   2147483647
+     qnm_aggre2_noc@1680000.interconnect          2147483647   2147483647
+     qnm_usb_anoc@1680000.interconnect            2149483647   2147483647
+     qns_gemnoc_sf@1680000.interconnect           2149483647   2147483647
+     xm_pcie_6a@16c0000.interconnect              2147483647   2147483647
+     qns_pcie_south_gem_noc@16c0000.interconnect   2147483647   2147483647
+     qnm_pcie_north_gem_noc@16d0000.interconnect   2147483647   2147483647
+     qnm_pcie_south_gem_noc@16d0000.interconnect   2147483647   2147483647
+     qns_pcie_mem_noc@16d0000.interconnect        2147483647   2147483647
+     qhm_qup1@16e0000.interconnect                2147483647   2147483647
+     qns_a1noc_snoc@16e0000.interconnect          2147483647   2147483647
+     qhm_qup0@1700000.interconnect                2147483647   2147483647
+     qxm_crypto@1700000.interconnect              2147483647   2147483647
+     qns_a2noc_snoc@1700000.interconnect          2147483647   2147483647
+     xm_pcie_4@1740000.interconnect               2147483647   2147483647
+     qns_pcie_north_gem_noc@1740000.interconnect   2147483647   2147483647
+     qnm_aggre_usb_north_snoc@1750000.interconnect   2147483647   2147483647
+     qnm_aggre_usb_south_snoc@1750000.interconnect   2148483647   2147483647
+     qns_aggre_usb_snoc@1750000.interconnect      2149483647   2147483647
+     xm_usb3_mp@1760000.interconnect              2147483647   2147483647
+     qns_aggre_usb_north_snoc@1760000.interconnect   2147483647   2147483647
+     xm_usb3_0@1770000.interconnect               2147483647   2147483647
+     xm_usb3_1@1770000.interconnect               2147483647   2147483647
+     qns_aggre_usb_south_snoc@1770000.interconnect   2148483647   2147483647
+     qnm_mdp@1780000.interconnect                 2147483647   2147483647
+     qns_mem_noc_hf@1780000.interconnect          2147483647   2147483647
+     chm_apps@26400000.interconnect               2147486647   2147483647
+     qnm_gpu@26400000.interconnect                2147483647   2147483647
+     qnm_lpass@26400000.interconnect              2147483647   2147483647
+     qnm_mnoc_hf@26400000.interconnect            2147483647   2147483647
+     qnm_nsp_noc@26400000.interconnect            2147483647   2147483647
+     qnm_pcie@26400000.interconnect               2147483647   2147483647
+     qnm_snoc_sf@26400000.interconnect            2149483647   2147483647
+     qns_gem_noc_cnoc@26400000.interconnect       2147486647   2147483647
+     qns_llcc@26400000.interconnect               2150825376   2147483647
+     qns_pcie@26400000.interconnect               2147483647   2147483647
+     qxm_nsp@320c0000.interconnect                2147483647   2147483647
+     qns_nsp_gemnoc@320c0000.interconnect         2147483647   2147483647
+     qnm_lpiaon_noc@7e40000.interconnect          2147483647   2147483647
+     qns_lpass_ag_noc_gemnoc@7e40000.interconnect   2147483647   2147483647
+     qnm_lpass_lpinoc@7400000.interconnect        2147483647   2147483647
+     qns_lpass_aggnoc@7400000.interconnect        2147483647   2147483647
+     qxm_lpinoc_dsp_axim@7430000.interconnect     2147483647   2147483647
+     qns_lpi_aon_noc@7430000.interconnect         2147483647   2147483647
+== baseline: power domains that are on (name, status, perf state)
+     NCC2_2                             on     0
+     NCC1_1                             on     0
+     NCC0_0                             on     0
+     gpu_cc_gx_gdsc                     on     0
+     gpu_cc_cx_gdsc                     on     0
+     mdss_gdsc                          on     0
+     gcc_usb_2_phy_gdsc                 on     0
+     gcc_usb_1_phy_gdsc                 on     0
+     gcc_usb_0_phy_gdsc                 on     0
+     gcc_usb3_mp_ss1_phy_gdsc           on     0
+     gcc_usb3_mp_ss0_phy_gdsc           on     0
+     gcc_usb30_tert_gdsc                on     0
+     gcc_usb30_sec_gdsc                 on     256
+     gcc_usb30_prim_gdsc                on     256
+     gcc_usb30_mp_gdsc                  on     256
+     gcc_usb20_prim_gdsc                on     0
+     gcc_ufs_phy_gdsc                   on     0
+     gcc_ufs_mem_phy_gdsc               on     0
+     gcc_pcie_6a_gdsc                   on     256
+     gcc_pcie_6_phy_gdsc                on     0
+     gcc_pcie_4_phy_gdsc                on     0
+     gcc_pcie_4_gdsc                    on     256
+     mx                                 on     0
+     mmcx                               on     128
+     cx                                 on     256
+     power-domain-system                on     0
+     power-domain-cpu-cluster1          on     0
+     power-domain-cpu-cluster0          on     0
+     power-domain-cpu7                  on     0
+     power-domain-cpu4                  on     0
+     power-domain-cpu3                  on     0
+     power-domain-cpu2                  on     0
+     power-domain-cpu1                  on     0
+     power-domain-cpu0                  on     0
+== baseline: enabled clocks: 137
+     LPASS_HW_DCODEC(6)     LPASS_HW_MACRO(6)     LPASS_CLK_ID_WSA2_CORE_TX_MCLK(1)     LPASS_CLK_ID_WSA_CORE_TX_MCLK(1)
+     LPASS_CLK_ID_RX_CORE_TX_MCLK(1)     LPASS_CLK_ID_TX_CORE_MCLK(3)     fsgen(4)     fda000.phy::pipe_clk(1)
+     gcc_usb3_sec_phy_pipe_clk_src(1)     gcc_usb34_sec_phy_pipe_clk_src(1)     gcc_usb3_sec_phy_pipe_clk(1)     fd5000.phy::pipe_clk(1)
+     gcc_usb3_prim_phy_pipe_clk_src(1)     gcc_usb34_prim_phy_pipe_clk_src(1)     gcc_usb3_prim_phy_pipe_clk(1)     aec5a00.phy::vco_div_clk(1)
+     disp_cc_mdss_dptx3_pixel0_clk_src(1)     disp_cc_mdss_dptx3_pixel0_clk(1)     aec5a00.phy::link_clk(1)     disp_cc_mdss_dptx3_link_clk_src(2)
+     disp_cc_mdss_dptx3_link_div_clk_src(1)     disp_cc_mdss_dptx3_link_intf_clk(1)     disp_cc_mdss_dptx3_link_clk(1)     gpu_cc_cxo_clk(1)
+     pcie4_pipe_clk(1)     gcc_pcie_4_pipe_clk_src(1)     gcc_pcie_4_pipe_div_clk_src(1)     gcc_pcie_4_pipediv2_clk(1)
+     pcie6a_pipe_clk(1)     gcc_pcie_6a_pipe_clk_src(1)     gcc_pcie_6a_pipe_div_clk_src(1)     gcc_pcie_6a_pipediv2_clk(1)
+     gcc_usb3_mp_phy_pipe_1_clk(1)     gcc_usb3_mp_phy_pipe_0_clk(1)     gcc_usb30_sec_sleep_clk(1)     gcc_usb30_prim_sleep_clk(1)
+     gcc_usb30_mp_sleep_clk(1)     gcc_sys_noc_usb_axi_clk(3)     gcc_qupv3_wrap_1_s_ahb_clk(1)     gcc_qupv3_wrap_1_m_ahb_clk(1)
+     gcc_pcie_6a_slv_q2a_axi_clk(1)     gcc_pcie_6a_slv_axi_clk(1)     gcc_pcie_6a_pipe_clk(1)     gcc_pcie_6a_phy_aux_clk(1)
+     gcc_pcie_6a_mstr_axi_clk(1)     gcc_pcie_6a_cfg_ahb_clk(2)     gcc_pcie_4_slv_q2a_axi_clk(1)     gcc_pcie_4_slv_axi_clk(1)
+     gcc_pcie_4_pipe_clk(1)     gcc_pcie_4_mstr_axi_clk(1)     gcc_pcie_4_cfg_ahb_clk(2)     gcc_gpu_snoc_dvm_gfx_clk(1)
+     gcc_gpu_memnoc_gfx_clk(2)     gcc_disp_hf_axi_clk(2)     gcc_ddrss_gpu_axi_clk(1)     gcc_cnoc_pcie_south_sf_axi_clk(1)
+     gcc_cnoc_pcie_north_sf_axi_clk(1)     gcc_cfg_noc_usb_anoc_south_ahb_clk(1)     gcc_cfg_noc_usb_anoc_north_ahb_clk(1)     gcc_cfg_noc_pcie_anoc_south_ahb_clk(1)
+     gcc_cfg_noc_pcie_anoc_north_ahb_clk(1)     gcc_aggre_usb_noc_axi_clk(3)     gcc_aggre_noc_usb_south_axi_clk(2)     gcc_aggre_noc_usb_north_axi_clk(2)
+     xo-board(3)     clk4(1)     clk3(1)     bi_tcxo(12)
+     tcsr_edp_clkref_en(1)     tcsr_pcie_4l_clkref_en(1)     tcsr_usb4_1_clkref_en(1)     tcsr_usb2_1_clkref_en(1)
+     tcsr_usb3_mp1_clkref_en(1)     tcsr_usb3_mp0_clkref_en(1)     tcsr_pcie_2l_4_clkref_en(1)     bi-tcxo-div2-clk(15)
+     disp_cc_pll0(1)     disp_cc_mdss_mdp_clk_src(2)     disp_cc_mdss_mdp_lut_clk(1)     disp_cc_mdss_mdp_clk(2)
+     disp_cc_mdss_vsync_clk_src(1)     disp_cc_mdss_vsync_clk(1)     disp_cc_mdss_dptx3_aux_clk_src(1)     disp_cc_mdss_dptx3_aux_clk(2)
+     disp_cc_mdss_dptx2_aux_clk_src(1)     disp_cc_mdss_dptx2_aux_clk(1)     gpu_cc_pll1(1)     gpu_cc_gmu_clk_src(1)
+     gpu_cc_cx_gmu_clk(1)     disp_cc_mdss_ahb_clk_src(1)     disp_cc_mdss_ahb_clk(5)     gcc_usb3_sec_phy_aux_clk_src(2)
+     gcc_usb3_sec_phy_com_aux_clk(1)     gcc_usb3_sec_phy_aux_clk(1)     gcc_usb3_prim_phy_aux_clk_src(2)     gcc_usb3_prim_phy_com_aux_clk(1)
+     gcc_usb3_prim_phy_aux_clk(1)     gcc_usb3_mp_phy_aux_clk_src(2)     gcc_usb3_mp_phy_com_aux_clk(2)     gcc_usb3_mp_phy_aux_clk(2)
+     gcc_usb30_sec_mock_utmi_clk_src(1)     gcc_usb30_sec_mock_utmi_postdiv_clk_src(1)     gcc_usb30_sec_mock_utmi_clk(1)     gcc_usb30_prim_mock_utmi_clk_src(1)
+     gcc_usb30_prim_mock_utmi_postdiv_clk_src(1)     gcc_usb30_prim_mock_utmi_clk(1)     gcc_usb30_mp_mock_utmi_clk_src(1)     gcc_usb30_mp_mock_utmi_postdiv_clk_src(1)
+     gcc_usb30_mp_mock_utmi_clk(1)     gcc_pcie_6a_aux_clk_src(1)     gcc_pcie_6a_aux_clk(1)     gcc_pcie_4_aux_clk_src(1)
+     gcc_pcie_4_aux_clk(2)     gcc_gpll0(5)     gcc_usb30_sec_master_clk_src(3)     gcc_aggre_usb3_sec_axi_clk(1)
+     gcc_cfg_noc_usb3_sec_axi_clk(1)     gcc_usb30_sec_master_clk(1)     gcc_usb30_prim_master_clk_src(3)     gcc_aggre_usb3_prim_axi_clk(1)
+     gcc_cfg_noc_usb3_prim_axi_clk(1)     gcc_usb30_prim_master_clk(1)     gcc_usb30_mp_master_clk_src(3)     gcc_aggre_usb3_mp_axi_clk(1)
+     gcc_cfg_noc_usb3_mp_axi_clk(1)     gcc_usb30_mp_master_clk(1)     gcc_gpu_gpll0_cph_clk_src(1)     gpu_cc_hub_clk_src(2)
+     gpu_cc_hub_cx_int_clk(1)     gpu_cc_ahb_clk(2)     gcc_gpll0_out_even(3)     gcc_qupv3_wrap1_s6_clk_src(1)
+     gcc_qupv3_wrap1_s6_clk(1)     gcc_pcie_6a_phy_rchng_clk_src(1)     gcc_pcie_6a_phy_rchng_clk(1)     gcc_pcie_4_phy_rchng_clk_src(1)
+     gcc_pcie_4_phy_rchng_clk(1)
+== baseline: battery Discharging, -5.64 W average over 20 s idle, hottest CPU/GPU zone 43 degC
+
+== STAGE 1: forcing sync_state() on the two interconnect providers held by 1dfa000.crypto
+   platform/soc@0/1700000.interconnect: sync_state() forced -> state_synced=1
+   platform/interconnect-1: sync_state() forced -> state_synced=1
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier 2-0008 for /pmic-glink/connector@0
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier 5-0008 for /pmic-glink/connector@1
+   kernel: qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier a800000.usb for /pmic-glink/connector@1
+   kernel: qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier a600000.usb for /pmic-glink/connector@0
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: adreno 3d00000.gpu: supply vdd not found, using dummy regulator
+   kernel: adreno 3d00000.gpu: supply vddcx not found, using dummy regulator
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: zenbook_lid_fix: loading out-of-tree module taints kernel.
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-apm gprsvc:service:2:1: CMD timeout for [1001021] opcode
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: wsa_macro 6aa0000.codec: Driver needs fixing: Unsorted reg_defaults, sorting the copy
+   kernel: wsa_macro 6b00000.codec: Driver needs fixing: Unsorted reg_defaults, sorting the copy
+   kernel: rx_macro 6ac0000.codec: Driver needs fixing: Unsorted reg_defaults, sorting the copy
+   kernel: wsa_macro 6b00000.codec: using zero-initialized flat cache, this may cause unexpected behavior
+   kernel: kauditd_printk_skb: 22 callbacks suppressed
+   kernel: snd-x1e80100 sound: ASoC: Parent card not yet available, widget card binding deferred
+   kernel: ALSA: Control name 'stream0.vol_ctrl0 MultiMedia1 Playback Volume' truncated to 'stream0.vol_ctrl0 MultiMedia1 Playback Volu'
+   kernel: ALSA: Control name 'stream1.vol_ctrl1 MultiMedia2 Playback Volume' truncated to 'stream1.vol_ctrl1 MultiMedia2 Playback Volu'
+   kernel: block nvme0n1: No UUID available providing old NGUID
+   kernel: ath11k_pci 0004:01:00.0: Failed to set the requested Country regulatory setting
+   kernel: ath11k_pci 0004:01:00.0: failed to process regulatory info -22
+   kernel: ath11k_pci 0004:01:00.0: Failed to set the requested Country regulatory setting
+   kernel: ath11k_pci 0004:01:00.0: failed to process regulatory info -22
+   kernel:  MultiMedia1 Playback: ASoC: no backend DAIs enabled for MultiMedia1 Playback, possibly missing ALSA mixer-based routing or UCM profile
+   kernel: qcom-soundwire 6ad0000.soundwire: qcom_swrm_irq_handler: SWR bus clsh detected
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-soundwire 6ad0000.soundwire: qcom_swrm_irq_handler: SWR bus clsh detected
+   kernel: qcom-soundwire 6ad0000.soundwire: qcom_swrm_irq_handler: SWR bus clsh detected
+== after stage 1: interconnect nodes at INT_MAX (boot floor): 0 of 152
+   nodes with a vote (avg / peak kBps):
+     qup0_core_master@interconnect-0                       1            1
+     qup1_core_master@interconnect-0                   25000        25000
+     qup0_core_slave@interconnect-0                        1            1
+     qup1_core_slave@interconnect-0                    25000        25000
+     llcc_mc@interconnect-1                          3342129      8171875
+     ebi@interconnect-1                              3342129      8171875
+     qnm_gemnoc_cnoc@1500000.interconnect               3001       153600
+     qnm_gemnoc_pcie@1500000.interconnect                  0            1
+     qss_cfg@1500000.interconnect                       3001       153600
+     xs_pcie_4@1500000.interconnect                        0            1
+     xs_pcie_6a@1500000.interconnect                       0            1
+     qsm_cfg@1600000.interconnect                       3001       153600
+     qhs_display_cfg@1600000.interconnect                  0       153600
+     qhs_qup0@1600000.interconnect                         1            1
+     qhs_qup1@1600000.interconnect                      3000         3000
+     qhs_usb3_0_cfg@1600000.interconnect                   0        40000
+     qhs_usb3_1_cfg@1600000.interconnect                   0        40000
+     qhs_usb3_mp_cfg@1600000.interconnect                  0        40000
+     qnm_aggre2_noc@1680000.interconnect                 400          400
+     qnm_usb_anoc@1680000.interconnect               3000000      2500000
+     qns_gemnoc_sf@1680000.interconnect              3000400      2500000
+     xm_pcie_6a@16c0000.interconnect                       0      7876500
+     qns_pcie_south_gem_noc@16c0000.interconnect            0      7876500
+     qnm_pcie_north_gem_noc@16d0000.interconnect            0       984500
+     qnm_pcie_south_gem_noc@16d0000.interconnect            0      7876500
+     qns_pcie_mem_noc@16d0000.interconnect                 0      7876500
+     qhm_qup0@1700000.interconnect                       400          400
+     qns_a2noc_snoc@1700000.interconnect                 400          400
+     xm_pcie_4@1740000.interconnect                        0       984500
+     qns_pcie_north_gem_noc@1740000.interconnect            0       984500
+     qnm_aggre_usb_north_snoc@1750000.interconnect      1000000      2500000
+     qnm_aggre_usb_south_snoc@1750000.interconnect      2000000      2500000
+     qns_aggre_usb_snoc@1750000.interconnect         3000000      2500000
+     xm_usb3_mp@1760000.interconnect                 1000000      2500000
+     qns_aggre_usb_north_snoc@1760000.interconnect      1000000      2500000
+     xm_usb3_0@1770000.interconnect                  1000000      2500000
+     xm_usb3_1@1770000.interconnect                  1000000      2500000
+     qns_aggre_usb_south_snoc@1770000.interconnect      2000000      2500000
+     qnm_mdp@1780000.interconnect                     341729       800000
+     qns_mem_noc_hf@1780000.interconnect              341729       800000
+     chm_apps@26400000.interconnect                     3001      4800000
+     qnm_gpu@26400000.interconnect                         0      8171875
+     qnm_mnoc_hf@26400000.interconnect                341729       800000
+     qnm_pcie@26400000.interconnect                        0      7876500
+     qnm_snoc_sf@26400000.interconnect               3000400      2500000
+     qns_gem_noc_cnoc@26400000.interconnect             3001       153600
+     qns_llcc@26400000.interconnect                  3342129      8171875
+     qns_pcie@26400000.interconnect                        0            1
+== after stage 1: battery Discharging, -5.02 W average over 20 s idle, hottest CPU/GPU zone 42 degC
+
+################################################################################
+## STAGE 1: suspending in 10 s. Leave it asleep for AT LEAST 2 MINUTES, then wake it
+## with a key press. This script carries on by itself after the wake.
+################################################################################
+== STAGE 1: woke up. Sleep report:
+   fan at wake: 0 rpm
+   slept 31 s (deep)
+   SoC sleep entries/time: adsp +1579/38s 121%, aosd +0/0s 0%, apss +1/31s 100%, cxsd +0/0s 0%, ddr +533/29s 93%, ddr_stats +1066/13601s 43343%
+== STAGE 1: kernel errors/warnings since the suspend:
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier 2-0008 for /pmic-glink/connector@0
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier 5-0008 for /pmic-glink/connector@1
+   qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier a800000.usb for /pmic-glink/connector@1
+   qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier a600000.usb for /pmic-glink/connector@0
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   adreno 3d00000.gpu: supply vdd not found, using dummy regulator
+   adreno 3d00000.gpu: supply vddcx not found, using dummy regulator
+== after stage 1 suspend: qcom_stats
+   adsp       Count: 1357071 Last Entered At: 261341712065 Last Exited At: 261341692437 Accumulated Duration: 211174463734 
+   adsp_island Count: 0 Last Entered At: 0 Last Exited At: 0 Accumulated Duration: 0 
+   aosd       Count: 0 Last Entered At: 0 Last Exited At: 0 Accumulated Duration: 0 
+   apss       Count: 155 Last Entered At: 260539439359 Last Exited At: 261141715553 Accumulated Duration: 208934136552 
+   cdsp       Count: 6 Last Entered At: 405643108 Last Exited At: 405635967 Accumulated Duration: 260965335989 
+   cdsp1      
+   cxsd       Count: 0 Last Entered At: 0 Last Exited At: 0 Accumulated Duration: 0 
+   dcp        
+   ddr        Count: 533 Last Entered At: 261141333714 Last Exited At: 261141731503 Accumulated Duration: 560122802 
+   ddr_stats  DDR LPM Stat Name:0xd4	count:533	Duration (ticks):560926171 DDR LPM Stat Name:0xd3	count:0	Duration (ticks):0 DDR LPM Stat Name:0x11	count:0	Duration (ticks):0 DDR LPM Stat Name:0xd0	count:533	Duration (ticks):260580804592 DDR Freq 200Mhz:	CP IDX:1	count:1	Duration (ticks):25963520 DDR Freq 547Mhz:	CP IDX:2	count:1	Duration (ticks):35878912 DDR Freq 768Mhz:	CP IDX:3	count:1	Duration (ticks):0 DDR Freq 1555Mhz:	CP IDX:4	count:1	Duration (ticks):0 DDR Freq 1708Mhz:	CP IDX:5	count:1	Duration (ticks):0 DDR Freq 2092Mhz:	CP IDX:6	count:1	Duration (ticks):752439296 DDR Freq 2736Mhz:	CP IDX:7	count:1	Duration (ticks):249640448 DDR Freq 3187Mhz:	CP IDX:8	count:1	Duration (ticks):1388544 DDR Freq 3686Mhz:	CP IDX:9	count:1	Duration (ticks):0 DDR Freq 4224Mhz:	CP IDX:10	count:1	Duration (ticks):259515527168 
+   display    
+   gpdsp0     
+   gpdsp1     
+   gpu        
+   modem      
+   slpi       
+   slpi_island 
+   soccp      
+   wpss       
+
+== STAGE 2: forcing sync_state() on GCC and the GPU clock controller (held by 3d6a000.gmu)
+   platform/soc@0/100000.clock-controller: sync_state() forced -> state_synced=1
+   platform/soc@0/3d90000.clock-controller: sync_state() forced -> state_synced=1
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier 2-0008 for /pmic-glink/connector@0
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier 5-0008 for /pmic-glink/connector@1
+   kernel: qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier a800000.usb for /pmic-glink/connector@1
+   kernel: qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier a600000.usb for /pmic-glink/connector@0
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: adreno 3d00000.gpu: supply vdd not found, using dummy regulator
+   kernel: adreno 3d00000.gpu: supply vddcx not found, using dummy regulator
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: msm_dpu ae01000.display-controller: Direct firmware load for qcom/gen71500_sqe.fw failed with error -2
+   kernel: msm_dpu ae01000.display-controller: [drm:adreno_request_fw [msm]] *ERROR* failed to load gen71500_sqe.fw
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: zenbook_lid_fix: loading out-of-tree module taints kernel.
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-apm gprsvc:service:2:1: CMD timeout for [1001021] opcode
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   kernel: qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   kernel: wsa_macro 6aa0000.codec: Driver needs fixing: Unsorted reg_defaults, sorting the copy
+   kernel: wsa_macro 6b00000.codec: Driver needs fixing: Unsorted reg_defaults, sorting the copy
+   kernel: rx_macro 6ac0000.codec: Driver needs fixing: Unsorted reg_defaults, sorting the copy
+   kernel: wsa_macro 6b00000.codec: using zero-initialized flat cache, this may cause unexpected behavior
+   kernel: kauditd_printk_skb: 22 callbacks suppressed
+   kernel: snd-x1e80100 sound: ASoC: Parent card not yet available, widget card binding deferred
+   kernel: ALSA: Control name 'stream0.vol_ctrl0 MultiMedia1 Playback Volume' truncated to 'stream0.vol_ctrl0 MultiMedia1 Playback Volu'
+   kernel: ALSA: Control name 'stream1.vol_ctrl1 MultiMedia2 Playback Volume' truncated to 'stream1.vol_ctrl1 MultiMedia2 Playback Volu'
+   kernel: block nvme0n1: No UUID available providing old NGUID
+   kernel: ath11k_pci 0004:01:00.0: Failed to set the requested Country regulatory setting
+   kernel: ath11k_pci 0004:01:00.0: failed to process regulatory info -22
+   kernel: ath11k_pci 0004:01:00.0: Failed to set the requested Country regulatory setting
+   kernel: ath11k_pci 0004:01:00.0: failed to process regulatory info -22
+   kernel:  MultiMedia1 Playback: ASoC: no backend DAIs enabled for MultiMedia1 Playback, possibly missing ALSA mixer-based routing or UCM profile
+   kernel: qcom-soundwire 6ad0000.soundwire: qcom_swrm_irq_handler: SWR bus clsh detected
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+   kernel: qcom-soundwire 6ad0000.soundwire: qcom_swrm_irq_handler: SWR bus clsh detected
+   kernel: qcom-soundwire 6ad0000.soundwire: qcom_swrm_irq_handler: SWR bus clsh detected
+   kernel: qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11
+   kernel: failed to announce new service
+   kernel: failed while handling packet from 7:-2
+== after stage 2: power domains that are on (name, status, perf state)
+     NCC2_2                             on     0
+     NCC1_1                             on     0
+     NCC0_0                             on     0
+     gpu_cc_gx_gdsc                     on     0
+     gpu_cc_cx_gdsc                     on     0
+     mdss_gdsc                          on     0
+     gcc_usb_2_phy_gdsc                 on     0
+     gcc_usb_1_phy_gdsc                 on     0
+     gcc_usb_0_phy_gdsc                 on     0
+     gcc_usb3_mp_ss1_phy_gdsc           on     0
+     gcc_usb3_mp_ss0_phy_gdsc           on     0
+     gcc_usb30_sec_gdsc                 on     256
+     gcc_usb30_prim_gdsc                on     256
+     gcc_usb30_mp_gdsc                  on     256
+     gcc_pcie_6a_gdsc                   on     256
+     gcc_pcie_6_phy_gdsc                on     0
+     gcc_pcie_4_phy_gdsc                on     0
+     gcc_pcie_4_gdsc                    on     256
+     mx                                 on     0
+     mmcx                               on     128
+     cx                                 on     256
+     power-domain-system                on     0
+     power-domain-cpu-cluster1          on     0
+     power-domain-cpu-cluster0          on     0
+     power-domain-cpu7                  on     0
+     power-domain-cpu2                  on     0
+     power-domain-cpu1                  on     0
+     power-domain-cpu0                  on     0
+== after stage 2: enabled clocks: 143
+     LPASS_HW_DCODEC(6)     LPASS_HW_MACRO(6)     LPASS_CLK_ID_WSA2_CORE_TX_MCLK(1)     LPASS_CLK_ID_WSA_CORE_TX_MCLK(1)
+     LPASS_CLK_ID_RX_CORE_TX_MCLK(1)     LPASS_CLK_ID_TX_CORE_MCLK(3)     fsgen(4)     fda000.phy::pipe_clk(1)
+     gcc_usb3_sec_phy_pipe_clk_src(1)     gcc_usb34_sec_phy_pipe_clk_src(1)     gcc_usb3_sec_phy_pipe_clk(1)     fd5000.phy::pipe_clk(1)
+     gcc_usb3_prim_phy_pipe_clk_src(1)     gcc_usb34_prim_phy_pipe_clk_src(1)     gcc_usb3_prim_phy_pipe_clk(1)     aec5a00.phy::vco_div_clk(1)
+     disp_cc_mdss_dptx3_pixel0_clk_src(1)     disp_cc_mdss_dptx3_pixel0_clk(1)     aec5a00.phy::link_clk(1)     disp_cc_mdss_dptx3_link_clk_src(2)
+     disp_cc_mdss_dptx3_link_div_clk_src(1)     disp_cc_mdss_dptx3_link_intf_clk(1)     disp_cc_mdss_dptx3_link_clk(1)     gpu_cc_cxo_clk(1)
+     pcie4_pipe_clk(1)     gcc_pcie_4_pipe_clk_src(1)     gcc_pcie_4_pipe_div_clk_src(1)     gcc_pcie_4_pipediv2_clk(1)
+     pcie6a_pipe_clk(1)     gcc_pcie_6a_pipe_clk_src(1)     gcc_pcie_6a_pipe_div_clk_src(1)     gcc_pcie_6a_pipediv2_clk(1)
+     gcc_usb3_mp_phy_pipe_1_clk(1)     gcc_usb3_mp_phy_pipe_0_clk(1)     gcc_usb30_sec_sleep_clk(1)     gcc_usb30_prim_sleep_clk(1)
+     gcc_usb30_mp_sleep_clk(1)     gcc_sys_noc_usb_axi_clk(3)     gcc_qupv3_wrap_1_s_ahb_clk(1)     gcc_qupv3_wrap_1_m_ahb_clk(1)
+     gcc_qupv3_wrap_0_s_ahb_clk(2)     gcc_qupv3_wrap_0_m_ahb_clk(2)     gcc_pcie_6a_slv_q2a_axi_clk(1)     gcc_pcie_6a_slv_axi_clk(1)
+     gcc_pcie_6a_pipe_clk(1)     gcc_pcie_6a_phy_aux_clk(1)     gcc_pcie_6a_mstr_axi_clk(1)     gcc_pcie_6a_cfg_ahb_clk(2)
+     gcc_pcie_4_slv_q2a_axi_clk(1)     gcc_pcie_4_slv_axi_clk(1)     gcc_pcie_4_pipe_clk(1)     gcc_pcie_4_mstr_axi_clk(1)
+     gcc_pcie_4_cfg_ahb_clk(2)     gcc_gpu_snoc_dvm_gfx_clk(1)     gcc_gpu_memnoc_gfx_clk(2)     gcc_disp_hf_axi_clk(2)
+     gcc_ddrss_gpu_axi_clk(1)     gcc_cnoc_pcie_south_sf_axi_clk(1)     gcc_cnoc_pcie_north_sf_axi_clk(1)     gcc_cfg_noc_usb_anoc_south_ahb_clk(1)
+     gcc_cfg_noc_usb_anoc_north_ahb_clk(1)     gcc_cfg_noc_pcie_anoc_south_ahb_clk(1)     gcc_cfg_noc_pcie_anoc_north_ahb_clk(1)     gcc_aggre_usb_noc_axi_clk(3)
+     gcc_aggre_noc_usb_south_axi_clk(2)     gcc_aggre_noc_usb_north_axi_clk(2)     xo-board(3)     clk4(1)
+     clk3(1)     bi_tcxo(12)     tcsr_edp_clkref_en(1)     tcsr_pcie_4l_clkref_en(1)
+     tcsr_usb4_1_clkref_en(1)     tcsr_usb2_1_clkref_en(1)     tcsr_usb3_mp1_clkref_en(1)     tcsr_usb3_mp0_clkref_en(1)
+     tcsr_pcie_2l_4_clkref_en(1)     bi-tcxo-div2-clk(17)     disp_cc_pll0(1)     disp_cc_mdss_mdp_clk_src(2)
+     disp_cc_mdss_mdp_lut_clk(1)     disp_cc_mdss_mdp_clk(2)     disp_cc_mdss_vsync_clk_src(1)     disp_cc_mdss_vsync_clk(1)
+     disp_cc_mdss_dptx3_aux_clk_src(1)     disp_cc_mdss_dptx3_aux_clk(2)     disp_cc_mdss_dptx2_aux_clk_src(1)     disp_cc_mdss_dptx2_aux_clk(1)
+     gpu_cc_pll1(1)     gpu_cc_gmu_clk_src(1)     gpu_cc_cx_gmu_clk(1)     disp_cc_mdss_ahb_clk_src(1)
+     disp_cc_mdss_ahb_clk(5)     gcc_usb3_sec_phy_aux_clk_src(2)     gcc_usb3_sec_phy_com_aux_clk(1)     gcc_usb3_sec_phy_aux_clk(1)
+     gcc_usb3_prim_phy_aux_clk_src(2)     gcc_usb3_prim_phy_com_aux_clk(1)     gcc_usb3_prim_phy_aux_clk(1)     gcc_usb3_mp_phy_aux_clk_src(2)
+     gcc_usb3_mp_phy_com_aux_clk(2)     gcc_usb3_mp_phy_aux_clk(2)     gcc_usb30_sec_mock_utmi_clk_src(1)     gcc_usb30_sec_mock_utmi_postdiv_clk_src(1)
+     gcc_usb30_sec_mock_utmi_clk(1)     gcc_usb30_prim_mock_utmi_clk_src(1)     gcc_usb30_prim_mock_utmi_postdiv_clk_src(1)     gcc_usb30_prim_mock_utmi_clk(1)
+     gcc_usb30_mp_mock_utmi_clk_src(1)     gcc_usb30_mp_mock_utmi_postdiv_clk_src(1)     gcc_usb30_mp_mock_utmi_clk(1)     gcc_qupv3_wrap0_s5_clk_src(1)
+     gcc_qupv3_wrap0_s5_clk(1)     gcc_qupv3_wrap0_s0_clk_src(1)     gcc_qupv3_wrap0_s0_clk(1)     gcc_pcie_6a_aux_clk_src(1)
+     gcc_pcie_6a_aux_clk(1)     gcc_pcie_4_aux_clk_src(1)     gcc_pcie_4_aux_clk(2)     gcc_gpll0(5)
+     gcc_usb30_sec_master_clk_src(3)     gcc_aggre_usb3_sec_axi_clk(1)     gcc_cfg_noc_usb3_sec_axi_clk(1)     gcc_usb30_sec_master_clk(1)
+     gcc_usb30_prim_master_clk_src(3)     gcc_aggre_usb3_prim_axi_clk(1)     gcc_cfg_noc_usb3_prim_axi_clk(1)     gcc_usb30_prim_master_clk(1)
+     gcc_usb30_mp_master_clk_src(3)     gcc_aggre_usb3_mp_axi_clk(1)     gcc_cfg_noc_usb3_mp_axi_clk(1)     gcc_usb30_mp_master_clk(1)
+     gcc_gpu_gpll0_cph_clk_src(1)     gpu_cc_hub_clk_src(2)     gpu_cc_hub_cx_int_clk(1)     gpu_cc_ahb_clk(2)
+     gcc_gpll0_out_even(3)     gcc_qupv3_wrap1_s6_clk_src(1)     gcc_qupv3_wrap1_s6_clk(1)     gcc_pcie_6a_phy_rchng_clk_src(1)
+     gcc_pcie_6a_phy_rchng_clk(1)     gcc_pcie_4_phy_rchng_clk_src(1)     gcc_pcie_4_phy_rchng_clk(1)
+== after stage 2: battery Discharging, -3.48 W average over 20 s idle, hottest CPU/GPU zone 42 degC
+
+################################################################################
+## STAGE 2: suspending in 10 s. Leave it asleep for AT LEAST 2 MINUTES, then wake it
+## with a key press. This script carries on by itself after the wake.
+################################################################################
+== STAGE 2: woke up. Sleep report:
+   fan at wake: 0 rpm
+   slept 0 s (deep)
+   SoC sleep entries/time: adsp +526/4s 31119%, aosd +1/0s 1%, apss +1/0s 22%, cxsd +1/0s 7%, ddr +1/0s 13%, ddr_stats +2/46s 335028%
+== STAGE 2: kernel errors/warnings since the suspend:
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier 2-0008 for /pmic-glink/connector@0
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier 5-0008 for /pmic-glink/connector@1
+   qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier a800000.usb for /pmic-glink/connector@1
+   qcom_pmic_glink pmic-glink: Failed to create device link (0x180) with supplier a600000.usb for /pmic-glink/connector@0
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vdda not found, using dummy regulator
+   qcom-pcie 1c08000.pcie: supply vddpe-3v3 not found, using dummy regulator
+   adreno 3d00000.gpu: supply vdd not found, using dummy regulator
+   adreno 3d00000.gpu: supply vddcx not found, using dummy regulator
+== after stage 2 suspend: qcom_stats
+   adsp       Count: 1361633 Last Entered At: 262226298963 Last Exited At: 262226279116 Accumulated Duration: 211879577656 
+   adsp_island Count: 0 Last Entered At: 0 Last Exited At: 0 Accumulated Duration: 0 
+   aosd       Count: 1 Last Entered At: 262026106160 Last Exited At: 262026109504 Accumulated Duration: 3344 
+   apss       Count: 156 Last Entered At: 262026065066 Last Exited At: 262026122358 Accumulated Duration: 208934193844 
+   cdsp       Count: 6 Last Entered At: 405643108 Last Exited At: 405635967 Accumulated Duration: 261849806170 
+   cdsp1      
+   cxsd       Count: 1 Last Entered At: 262026100886 Last Exited At: 262026118925 Accumulated Duration: 18039 
+   dcp        
+   ddr        Count: 534 Last Entered At: 262026097828 Last Exited At: 262026132733 Accumulated Duration: 560157707 
+   ddr_stats  DDR LPM Stat Name:0xd4	count:534	Duration (ticks):560962652 DDR LPM Stat Name:0xd3	count:0	Duration (ticks):0 DDR LPM Stat Name:0x11	count:0	Duration (ticks):0 DDR LPM Stat Name:0xd0	count:534	Duration (ticks):261465169328 DDR Freq 200Mhz:	CP IDX:1	count:1	Duration (ticks):27108864 DDR Freq 547Mhz:	CP IDX:2	count:1	Duration (ticks):36212224 DDR Freq 768Mhz:	CP IDX:3	count:1	Duration (ticks):0 DDR Freq 1555Mhz:	CP IDX:4	count:1	Duration (ticks):0 DDR Freq 1708Mhz:	CP IDX:5	count:1	Duration (ticks):0 DDR Freq 2092Mhz:	CP IDX:6	count:1	Duration (ticks):1582210560 DDR Freq 2736Mhz:	CP IDX:7	count:1	Duration (ticks):252828160 DDR Freq 3187Mhz:	CP IDX:8	count:1	Duration (ticks):3095040 DDR Freq 3686Mhz:	CP IDX:9	count:1	Duration (ticks):0 DDR Freq 4224Mhz:	CP IDX:10	count:1	Duration (ticks):259563747840 
+   display    
+   gpdsp0     
+   gpdsp1     
+   gpu        
+   modem      
+   slpi       
+   slpi_island 
+   soccp      
+   wpss       
+
+== providers waiting for sync_state() (and the consumer links holding them)
+== done. Everything forced here lasts until the next reboot. Log: /home/brittosaji/playground/zenbook-a14-socsleep/install/sync-state-test.log

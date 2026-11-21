@@ -1,0 +1,4 @@
+== Tue Nov 17 03:46:16 PM IST 2026  kernel 7.3.3-300.fc45.aarch64
+ 130:          5          0          0          0          0          0          0          0  msmgpio                     92 Edge      lid
+[ 2001.707810] zenbook_lid_fix: lid gpio92 (irq 130): dual-edge emulation ON, pin high (lid open)
+OK - now close the lid ~10 s, open it, and repeat once. Undo: sudo rmmod zenbook_lid_fix (or reboot)

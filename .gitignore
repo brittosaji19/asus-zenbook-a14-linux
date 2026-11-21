@@ -1,0 +1,10 @@
+# kbuild output, for a manual make inside the tree (zenbook-a14 rebuild builds in ~/.cache)
+*.o
+*.mod
+*.mod.c
+*.cmd
+.*.cmd
+Module.symvers
+modules.order
+.module-common.o
+__pycache__/

@@ -1,0 +1,17 @@
+[Unit]
+Description=Zenbook A14: tell the EC about suspend (fan, keyboard backlight)
+Documentation=file:///home/brittosaji/playground/zenbook-a14/fixes/ec/README.md
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+SyslogIdentifier=zenbook-a14-ec
+TimeoutSec=20
+# ExecStart runs just before suspend; ExecStop runs on wake, when suspend.target goes away.
+ExecStart=-/usr/local/sbin/zenbook-a14-ec hook pre
+ExecStop=-/usr/local/sbin/zenbook-a14-ec hook post
+
+[Install]
+WantedBy=suspend.target hybrid-sleep.target suspend-then-hibernate.target

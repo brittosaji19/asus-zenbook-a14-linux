@@ -1,0 +1,218 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-2.0-only
+"""Zenbook A14 (UX3407QA): let the SoC reach its deep sleep states (aosd, cxsd, ddr).
+
+Stock Fedora 7.3.4 never gets there, because four resource providers never get their
+sync_state() callback. Each one waits on a device-tree consumer that never binds a driver:
+  1700000.interconnect, interconnect-1   <- 1dfa000.crypto (Fedora: CONFIG_CRYPTO_DEV_QCE unset)
+  100000.clock-controller (GCC),
+  3d90000.clock-controller (GPU CC)      <- 3d6a000.gmu (msm drives it without a driver)
+Until then every interconnect node keeps its INT_MAX boot floor, in the sleep vote set too
+(DDR at max, no self-refresh), and boot-on GDSCs under CX stay on (no CX collapse).
+
+  boot         force sync_state() on providers held only by those known consumers (waits
+               for the GPU to set up its GMU first), and turn off wakeup on the multiport USB
+               controller, whose DP line fires spuriously once the SoC reaches aosd
+  hook pre     (before suspend) lid open -> lid wakeup off for this suspend: an armed
+               "lid opened" edge fires as soon as the SoC reaches aosd while the lid is open
+  hook post    (after wake) lid wakeup back on
+  status       what is pending, what is forced, wakeup settings
+
+See ~/playground/zenbook-a14/fixes/socsleep/README.md.
+"""
+
+import argparse
+import array
+import fcntl
+import glob
+import os
+import sys
+import time
+
+MACHINE = "asus,zenbook-a14-ux3407qa"
+# consumers that never bind on this kernel; a provider held only by these is forced
+NEVER_BINDS = {
+    "1dfa000.crypto": "crypto engine, no driver in Fedora's kernel",
+    "3d6a000.gmu": "GPU GMU, driven by msm without a driver",
+}
+GMU = "/sys/bus/platform/devices/3d6a000.gmu"
+GMU_WAIT_S = 120
+MP_USB = "/sys/devices/platform/soc@0/a400000.usb"     # multiport controller (USB-A port)
+GPIO_KEYS = "/sys/devices/platform/gpio-keys"          # holds only the lid switch
+STATE_DIR = "/run/zenbook-a14-socsleep"
+LID_FLAG = os.path.join(STATE_DIR, "lid-wakeup-off")
+QCOM_STATS = "/sys/kernel/debug/qcom_stats"
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def read(path, default=None):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def write(path, val):
+    with open(path, "w") as f:
+        f.write(val)
+
+
+def check_machine():
+    compat = (read("/proc/device-tree/compatible", "") or "").split("\0")
+    if MACHINE not in compat:
+        raise SystemExit(f"refusing: this is not a {MACHINE} (compatible: {compat})")
+
+
+def pending():
+    """{provider sysfs dir: [consumer names of its non-active managed device links]}"""
+    out = {}
+    for d, _, files in os.walk("/sys/devices"):         # doesn't follow sysfs symlinks
+        if "state_synced" not in files or read(os.path.join(d, "state_synced")) != "0":
+            continue
+        name = os.path.basename(d)
+        held = []
+        for link in glob.glob(f"/sys/class/devlink/*:{glob.escape(name)}--*"):
+            if read(os.path.join(link, "status")) not in ("active", None):
+                held.append(link.rsplit("--", 1)[1].split(":", 1)[-1])
+        out[d] = held
+    return out
+
+
+def gmu_ready():
+    # a6xx_gmu_init() enables runtime PM on the GMU device; before that it reads "unsupported"
+    return read(f"{GMU}/power/runtime_status") in ("active", "suspended", "suspending", "resuming")
+
+
+def force(held, which):
+    """Force sync_state() on the providers in held whose consumers pass which(); returns
+    (forced, refused) counts. A provider held by anything not in NEVER_BINDS is left alone."""
+    forced = refused = 0
+    for d, consumers in sorted(held.items()):
+        if not which(consumers):
+            continue
+        name = os.path.relpath(d, "/sys/devices")
+        unknown = [c for c in consumers if c not in NEVER_BINDS]
+        if not consumers or unknown:
+            log(f"not forcing {name}: held by {', '.join(unknown) or 'nothing visible'} (not on the known list)")
+            refused += 1
+            continue
+        try:
+            write(os.path.join(d, "state_synced"), "1")      # exactly "1", no newline
+            log(f"forced sync_state() on {name} (held by {', '.join(consumers)})")
+            forced += 1
+        except OSError as e:
+            log(f"could not force {name}: {e.strerror}")
+            refused += 1
+    return forced, refused
+
+
+def cmd_boot(wait_s):
+    if os.path.exists(f"{MP_USB}/power/wakeup"):
+        try:
+            write(f"{MP_USB}/power/wakeup", "disabled")
+            log("multiport USB (a400000.usb) wakeup off")
+        except OSError as e:
+            log(f"multiport USB wakeup: {e.strerror}")
+    held = pending()
+    if not held:
+        log("no provider is waiting for sync_state()")
+        return 0
+    # interconnects (and anything else not waiting on the GMU) right away
+    _, refused = force(held, lambda c: "3d6a000.gmu" not in c)
+    # GCC / GPU CC once the GPU has set up its GMU (or after wait_s regardless)
+    if any("3d6a000.gmu" in c for c in held.values()):
+        t0 = time.monotonic()
+        while not gmu_ready() and time.monotonic() - t0 < wait_s:
+            time.sleep(1)
+        log("GPU GMU " + ("ready" if gmu_ready() else f"not set up after {wait_s} s, forcing anyway"))
+        _, r = force(pending(), lambda c: "3d6a000.gmu" in c)
+        refused += r
+    return 0 if refused == 0 else 1
+
+
+def lid_input():
+    for ev in glob.glob(f"{GPIO_KEYS}/input/input*/event*"):
+        return f"/dev/input/{os.path.basename(ev)}"
+    return None
+
+
+def lid_closed():
+    """SW_LID from gpio-keys (EVIOCGSW), or None if it can't be read."""
+    dev = lid_input()
+    if not dev:
+        return None
+    b = array.array("B", [0] * 8)
+    eviocgsw = (2 << 30) | (len(b) << 16) | (ord("E") << 8) | 0x1B
+    try:
+        with open(dev, "rb") as f:
+            fcntl.ioctl(f, eviocgsw, b)
+    except OSError:
+        return None
+    return bool(b[0] & 1)
+
+
+def cmd_hook(phase):
+    wake = f"{GPIO_KEYS}/power/wakeup"
+    if phase == "pre":
+        closed = lid_closed()
+        if closed is False and read(wake) == "enabled":
+            try:
+                os.makedirs(STATE_DIR, exist_ok=True)
+                open(LID_FLAG, "w").close()
+                write(wake, "disabled")
+                log("lid open: lid wakeup off for this suspend (wake with a key or the power button)")
+            except OSError as e:
+                log(f"lid wakeup: {e.strerror}")
+        return
+    if os.path.exists(LID_FLAG):
+        try:
+            write(wake, "enabled")
+            os.unlink(LID_FLAG)
+        except OSError as e:
+            log(f"lid wakeup restore: {e.strerror}")
+
+
+def cmd_status():
+    held = pending()
+    if held:
+        for d, consumers in sorted(held.items()):
+            log(f"   waiting for sync_state(): {os.path.relpath(d, '/sys/devices')}  <- {', '.join(consumers) or '?'}")
+    else:
+        log("   all providers synced")
+    log(f"   multiport USB wakeup: {read(f'{MP_USB}/power/wakeup', '?')}   "
+        f"lid wakeup: {read(f'{GPIO_KEYS}/power/wakeup', '?')}   GMU: {read(f'{GMU}/power/runtime_status', '?')}")
+    if os.geteuid() == 0 and os.path.isdir(QCOM_STATS):
+        counts = []
+        for n in ("aosd", "cxsd", "ddr"):
+            txt = read(os.path.join(QCOM_STATS, n), "") or ""
+            c = next((l.split(":", 1)[1].strip() for l in txt.splitlines() if l.startswith("Count")), "?")
+            counts.append(f"{n} {c}")
+        log("   deep sleep entries since boot: " + ", ".join(counts))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    b = sub.add_parser("boot")
+    b.add_argument("--gmu-wait", type=int, default=GMU_WAIT_S, help="seconds to wait for the GPU GMU")
+    h = sub.add_parser("hook")
+    h.add_argument("phase", choices=("pre", "post"))
+    sub.add_parser("status")
+    args = p.parse_args()
+    check_machine()
+    if args.cmd == "status":
+        cmd_status()
+        return
+    if os.geteuid() != 0:
+        raise SystemExit("needs root")
+    if args.cmd == "boot":
+        sys.exit(cmd_boot(args.gmu_wait))
+    cmd_hook(args.phase)
+
+
+if __name__ == "__main__":
+    main()

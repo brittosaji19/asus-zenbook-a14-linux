@@ -12,7 +12,7 @@ USER_NAME=${SUDO_USER:-britto}
 USER_ID=$(id -u "$USER_NAME")
 WAV=/run/zenbook-sp-ftm-signal.wav
 PARAM=/sys/kernel/debug/q6apm/param
-OUT=/home/$USER_NAME/playground/zenbook-a14-speaker-protection/calib
+OUT=$(cd "$(dirname "$0")/.." && pwd)/calib
 [ "$(id -u)" -eq 0 ] || { echo "run with sudo" >&2; exit 1; }
 [ -e "$PARAM" ] || { echo "no $PARAM" >&2; exit 1; }
 card=""
