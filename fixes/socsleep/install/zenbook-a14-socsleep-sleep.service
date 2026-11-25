@@ -1,5 +1,5 @@
 [Unit]
-Description=Zenbook A14: lid wakeup off while suspending with the lid open (deep sleep false wake)
+Description=Zenbook A14: before suspend, recover a dead USB-C xHCI and turn lid wakeup off if the lid is open
 Documentation=file:///home/brittosaji/playground/zenbook-a14/fixes/socsleep/README.md
 Before=sleep.target
 StopWhenUnneeded=yes
@@ -8,10 +8,13 @@ StopWhenUnneeded=yes
 Type=oneshot
 RemainAfterExit=yes
 SyslogIdentifier=zenbook-a14-socsleep
-TimeoutSec=10
-# ExecStart runs just before suspend; ExecStop runs on wake, when suspend.target goes away.
+# rebinding a hung xHCI can take ~10 s (its reset times out) before the bind
+TimeoutSec=45
+# ExecStart runs just before suspend; ExecStop runs on wake, when sleep.target goes away.
 ExecStart=-/usr/local/sbin/zenbook-a14-socsleep hook pre
 ExecStop=-/usr/local/sbin/zenbook-a14-socsleep hook post
 
 [Install]
-WantedBy=suspend.target hybrid-sleep.target suspend-then-hibernate.target
+# sleep.target, not suspend.target: a failed suspend never activates suspend.target, so a unit
+# wanted only by it is never stopped (post hook not run) until shutdown. See the EC unit.
+WantedBy=sleep.target

@@ -53,8 +53,11 @@ C6:18 | C6:19<<8, running = C6:10 bit 7. Keyboard backlight: HID feature report 
 `--dry-run` prints every transfer without sending it.
 - `zenbook-a14-ec-temp.service`: writes the hottest cpu*/gpuss* thermal zone to C6:00 every
   2 s, like Windows. On stop or crash it writes 75 back, so the fan falls back to running
-  rather than being starved.
-- `zenbook-a14-ec-sleep.service` (`Before=sleep.target`, `StopWhenUnneeded=yes`):
+  rather than being starved. It pauses while the sleep hook's flag is set, but only for 60 s
+  of CLOCK_MONOTONIC (which stops while suspended): an older flag means the post hook never ran,
+  so it logs that and pushes again.
+- `zenbook-a14-ec-sleep.service` (`Before=sleep.target`, `StopWhenUnneeded=yes`,
+  `WantedBy=sleep.target`, see "Failed suspends" below):
   - before suspend: pauses the temp service, keyboard backlight off, hands the EC the idle
     temperature capped at **38 °C** (nothing updates it while asleep), then display off, standby
     and lowest-power entry. The cap is needed because the fan's lowest step (~2980 rpm) has
@@ -65,6 +68,17 @@ C6:18 | C6:19<<8, running = C6:10 bit 7. Keyboard backlight: HID feature report 
     default 3), and logs sleep time, battery W, and SoC sleep-state entries.
 
 Both are systemd units, not system-sleep hooks: SELinux is enforcing and hooks run confined.
+
+## Failed suspends (2026-11-24/25)
+"Sometimes the fan stays on and it's warm": the laptop never slept. Every suspend failed with
+`xhci-hcd.N.auto: PM: failed to suspend async: error -22` (a dead USB-C xHCI, fixed in
+`../socsleep`), and PowerDevil retried every ~11 s with the lid closed (2277 tries 14:06-02:16).
+On top of that the sleep unit, then `WantedBy=suspend.target`, stayed **active until shutdown**
+after the first failure: suspend.target's job failed, the target never became active, so
+StopWhenUnneeded= was never checked again and `hook post` never ran. 12 h with the temp daemon
+paused (EC holding 38 °C while the laptop was in use), keyboard backlight off. Now
+`WantedBy=sleep.target`, which is reached before and stopped after every attempt, and the daemon
+ignores a stale flag. `zenbook-a14 enable ec` uses `systemctl reenable` to drop the old links.
 
 ## Steps
 1. ~~`sudo install/ec-test.sh`~~ done 2026-11-19 (log: `install/ec-test.log`)
@@ -105,6 +119,7 @@ Both are systemd units, not system-sleep hooks: SELinux is enforcing and hooks r
 | lid open wakes | ? |
 | deep: W while asleep / aosd,cxsd,ddr | ? / 0 entries (22:24: apss 100%, adsp 95%, cxsd/aosd/ddr 0) |
 | s2idle: W while asleep / aosd,cxsd,ddr | ? |
+| failed suspend (forced: `../socsleep/install/failed-suspend-test.sh` stage 1): both hook units stop, post hook runs | **yes** (11-25 22:30: `Dependency failed for suspend.target`, both units inactive, post hook ran) |
 
 ## Lid
 On 7.3 closing the lid never suspends: the PDC only reports lid-open, see `../lid`.

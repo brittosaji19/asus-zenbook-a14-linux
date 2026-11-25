@@ -79,6 +79,11 @@ KBD_MAX = 3
 KBD_DEFAULT = 3
 STATE_DIR = "/run/zenbook-a14-ec"
 SLEEP_FLAG = os.path.join(STATE_DIR, "sleeping")        # temp-daemon pauses while set
+# The flag holds CLOCK_MONOTONIC at "hook pre", which doesn't advance while suspended. A normal
+# suspend + resume takes < 15 s of it from pre to post. If it is much older, we are awake and the
+# post hook never ran (2026-11-24/25: suspend failed, the unit stayed active for 12 h and the
+# EC kept the 38 degC sleep value while the laptop was in use), so the daemon pushes again.
+SLEEP_FLAG_STALE_S = 60
 DAEMON_PID = os.path.join(STATE_DIR, "temp-daemon.pid")
 KBD_LEVEL_FILE = "/var/lib/asus-fnkeys/kbd-level"      # shared with asus-fnkeys (Fn+F4)
 LOCK_FILE = "/run/lock/zenbook-a14-ec.lock"
@@ -454,6 +459,18 @@ def cmd_temp_fallback(ec):
         log(f"could not restore the fallback temperature: {e.strerror}")
 
 
+def sleep_flag_age():
+    """Seconds of CLOCK_MONOTONIC since "hook pre" set the sleep flag, None if not set.
+    A flag without a timestamp (written by an older version) counts as fresh."""
+    txt = read(SLEEP_FLAG)
+    if txt is None:
+        return None
+    try:
+        return time.monotonic() - float(txt)
+    except ValueError:
+        return 0.0
+
+
 def cmd_temp_daemon(ec, args):
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     if not ec.dry:
@@ -464,11 +481,20 @@ def cmd_temp_daemon(ec, args):
     log(f"pushing the CPU temperature to the EC every {TEMP_INTERVAL:g} s"
         + (f" for {args.duration} s" if args.duration else ""))
     err = None
+    stale_logged = False
     t0 = time.monotonic()
     try:
         while end is None or time.monotonic() < end:
             t = die_temp_c()
-            if t is not None and not os.path.exists(SLEEP_FLAG):
+            age = sleep_flag_age()
+            paused = age is not None and age < SLEEP_FLAG_STALE_S
+            if age is None:
+                stale_logged = False
+            elif not paused and not stale_logged:
+                log(f"sleep flag set {age:.0f} s ago but the system is awake (suspend failed and "
+                    f"the post hook didn't run?): pushing the CPU temperature again")
+                stale_logged = True
+            if t is not None and not paused:
                 try:
                     ec.push_temp(t)
                     if err:
@@ -574,7 +600,8 @@ def cmd_hook(ec, phase, dry):
         if not dry:
             try:
                 os.makedirs(STATE_DIR, exist_ok=True)
-                open(SLEEP_FLAG, "w").close()           # temp-daemon stops pushing
+                with open(SLEEP_FLAG, "w") as f:        # temp-daemon stops pushing
+                    f.write(f"{time.monotonic()}\n")
                 with open(snap_file, "w") as f:
                     json.dump(snapshot(), f)
             except Exception as e:      # never block suspend

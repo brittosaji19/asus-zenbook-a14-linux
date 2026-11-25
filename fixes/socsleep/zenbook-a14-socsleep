@@ -14,9 +14,17 @@ Until then every interconnect node keeps its INT_MAX boot floor, in the sleep vo
                for the GPU to set up its GMU first), and turn off wakeup on the multiport USB
                controller, whose DP line fires spuriously once the SoC reaches aosd
   hook pre     (before suspend) lid open -> lid wakeup off for this suspend: an armed
-               "lid opened" edge fires as soon as the SoC reaches aosd while the lid is open
-  hook post    (after wake) lid wakeup back on
-  status       what is pending, what is forced, wakeup settings
+               "lid opened" edge fires as soon as the SoC reaches aosd while the lid is open.
+               Also re-binds a USB xHCI that died earlier this boot (see usb-recover)
+  hook post    (after wake) lid wakeup back on, bind any xHCI left without a driver
+  usb-recover [NAME...]
+               re-bind every xHCI that died this boot ("HC died; cleaning up", after a
+               monitor's USB hub came up at SuperSpeed on a USB-C port) or has no driver. A
+               dead one fails every suspend with -EINVAL (xhci_suspend: root hubs not
+               suspended), so the laptop stays awake. It is wedged until a suspend resets the
+               dwc3 core: then it binds (hook post does this). NAME (xhci-hcd.N.auto or
+               a600000.usb) re-binds that one even if it looks healthy
+  status       what is pending, what is forced, wakeup settings, dead xHCIs
 
 See ~/playground/zenbook-a14/fixes/socsleep/README.md.
 """
@@ -26,6 +34,8 @@ import array
 import fcntl
 import glob
 import os
+import re
+import subprocess
 import sys
 import time
 
@@ -42,6 +52,16 @@ GPIO_KEYS = "/sys/devices/platform/gpio-keys"          # holds only the lid swit
 STATE_DIR = "/run/zenbook-a14-socsleep"
 LID_FLAG = os.path.join(STATE_DIR, "lid-wakeup-off")
 QCOM_STATS = "/sys/kernel/debug/qcom_stats"
+SOC = "/sys/devices/platform/soc@0"
+USB_CTRLS = ("a400000.usb", "a600000.usb", "a800000.usb")   # multiport, USB-C 0, USB-C 1
+XHCI_DRV = "/sys/bus/platform/drivers/xhci-hcd"
+# a dead xHCI's last word vs a (re)bound one's; the -22 suspend failures are what a dead one
+# prints on every later suspend, so they still count once "HC died" is long gone from view
+# A failed probe prints "new USB bus registered" before "probe ... failed", so that counts too.
+XHCI_EVENTS = (r"xhci-hcd\.[0-9]+\.auto: "
+               r"(HC died|PM: failed to suspend|probe with driver xhci-hcd failed|new USB bus registered)")
+XHCI_EVENT_RE = re.compile(r"(xhci-hcd\.\d+\.auto): (HC died|PM: failed to suspend.*error -22|"
+                           r"probe with driver xhci-hcd failed|new USB bus registered)")
 
 
 def log(msg):
@@ -57,8 +77,13 @@ def read(path, default=None):
 
 
 def write(path, val):
-    with open(path, "w") as f:
-        f.write(val)
+    """One write(2), unbuffered: a buffered file retries a failed sysfs write on close, which
+    probed the xHCI twice per bind on 2026-11-25."""
+    fd = os.open(path, os.O_WRONLY)
+    try:
+        os.write(fd, val.encode())
+    finally:
+        os.close(fd)
 
 
 def check_machine():
@@ -155,6 +180,138 @@ def lid_closed():
     return bool(b[0] & 1)
 
 
+def xhci_devices():
+    """{xhci-hcd.N.auto: its dwc3 controller's sysfs dir}"""
+    out = {}
+    for c in USB_CTRLS:
+        for x in glob.glob(f"{SOC}/{c}/xhci-hcd.*.auto"):
+            out[os.path.basename(x)] = os.path.join(SOC, c)
+    return out
+
+
+def dead_xhcis():
+    """xHCIs whose last kernel message this boot says they died (or failed a suspend with
+    -EINVAL, which is what a dead one does) rather than registered their bus again."""
+    try:
+        out = subprocess.run(["journalctl", "-k", "-b", "-o", "cat", "--no-pager", "-q", "-g", XHCI_EVENTS],
+                             capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return set()
+    last = {}
+    for line in out.splitlines():
+        m = XHCI_EVENT_RE.search(line)
+        if m:
+            last[m.group(1)] = m.group(2)
+    return {x for x, ev in last.items() if not ev.startswith("new USB bus")}
+
+
+def xhci_ready(xdir):
+    """bound to xhci-hcd and both root hubs registered"""
+    return os.path.exists(f"{xdir}/driver") and len(glob.glob(f"{xdir}/usb[0-9]*")) >= 2
+
+
+def wakeup_flag(ctrl):
+    return os.path.join(STATE_DIR, f"usb-wakeup-off-{ctrl}")
+
+
+def recover_xhci(x, parent, attempts=3):
+    """Re-bind one xHCI (the dwc3 core, PHYs and Type-C side are left alone). Returns True
+    if it came back. While it has no driver, dwc3-qcom's suspend (runtime: always; system:
+    with wakeup on) reads the xHCI's drvdata for the port speeds and would dereference
+    NULL, so runtime PM is pinned on throughout, and if the bind fails, wakeup goes off too.
+    A controller that died this way is wedged ("Host halt failed, -110", 2026-11-25), so the
+    bind fails until the dwc3 core is reset. With wakeup off, a system suspend does exactly
+    that (dwc3_core_exit() / dwc3_core_init_for_resume()), so the post hook binds again."""
+    xdir, ctrl = os.path.join(parent, x), os.path.basename(parent)
+    ctl = f"{parent}/power/control"
+    old_ctl = read(ctl)
+
+    def restore_ctl():
+        if old_ctl and old_ctl != "on":
+            try:
+                write(ctl, old_ctl)
+            except OSError as e:
+                log(f"{x} ({ctrl}): runtime PM back to {old_ctl} failed: {e.strerror}")
+
+    try:
+        write(ctl, "on")
+    except OSError as e:
+        log(f"{x} ({ctrl}): can't pin runtime PM ({e.strerror}), leaving it alone")
+        return False
+    t0 = time.monotonic()
+    err = None
+    if os.path.exists(f"{xdir}/driver"):
+        try:
+            write(f"{XHCI_DRV}/unbind", x)
+        except OSError as e:
+            log(f"{x} ({ctrl}): unbind failed: {e.strerror}")
+        if os.path.exists(f"{xdir}/driver"):     # still bound: nothing changed
+            restore_ctl()
+            return False
+    for i in range(attempts):
+        if i:
+            time.sleep(1)
+        if not os.path.exists(f"{xdir}/driver"):
+            try:
+                write(f"{XHCI_DRV}/bind", x)
+            except OSError as e:
+                err = e.strerror
+        if xhci_ready(xdir):
+            break
+    took = time.monotonic() - t0
+    if xhci_ready(xdir):
+        restore_ctl()
+        if os.path.exists(wakeup_flag(ctrl)):
+            try:
+                write(f"{parent}/power/wakeup", "enabled")
+                os.unlink(wakeup_flag(ctrl))
+            except OSError:
+                pass
+        hubs = ", ".join(sorted(os.path.basename(p) for p in glob.glob(f"{xdir}/usb[0-9]*")))
+        log(f"{x} ({ctrl}): re-bound in {took:.1f} s, root hubs {hubs}")
+        return True
+    if not os.path.exists(f"{xdir}/driver") and read(f"{parent}/power/wakeup") == "enabled":
+        try:
+            os.makedirs(STATE_DIR, exist_ok=True)
+            open(wakeup_flag(ctrl), "w").close()
+            write(f"{parent}/power/wakeup", "disabled")
+        except OSError as e:
+            log(f"{x} ({ctrl}): wakeup off failed: {e.strerror}")
+    log(f"{x} ({ctrl}): could not re-bind it ({err or 'root hubs missing'}) after {took:.1f} s. "
+        f"Left without a driver, runtime PM on and wakeup off: suspend works, and the next "
+        f"suspend resets the controller, after which the post hook binds it again")
+    return False
+
+
+def needs_recovery(xs):
+    """dead per the kernel log, or left without a driver"""
+    return (dead_xhcis() & set(xs)) | {x for x, p in xs.items() if not os.path.exists(f"{p}/{x}/driver")}
+
+
+def cmd_usb_recover(names, quiet=False, attempts=3):
+    xs = xhci_devices()
+    if names:
+        want = set()
+        for n in names:
+            hit = [x for x, p in xs.items() if n in (x, os.path.basename(p))]
+            if not hit:
+                raise SystemExit(f"no xHCI for {n} (have: {', '.join(f'{x} ({os.path.basename(p)})' for x, p in sorted(xs.items()))})")
+            want.update(hit)
+    else:
+        want = needs_recovery(xs)
+        if not want:
+            if not quiet:
+                log("no dead xHCI this boot")
+            return 0
+    ok = True
+    for x in sorted(want):
+        if not names and os.path.exists(f"{xs[x]}/{x}/driver"):
+            log(f"{x} ({os.path.basename(xs[x])}) died earlier this boot: every suspend fails "
+                f"with -EINVAL until it is re-bound")
+        ok = recover_xhci(x, xs[x], attempts) and ok
+    return 0 if ok else 1
+
+
 def cmd_hook(phase):
     wake = f"{GPIO_KEYS}/power/wakeup"
     if phase == "pre":
@@ -167,6 +324,10 @@ def cmd_hook(phase):
                 log("lid open: lid wakeup off for this suspend (wake with a key or the power button)")
             except OSError as e:
                 log(f"lid wakeup: {e.strerror}")
+        try:                        # one try: a wedged controller only comes back after the suspend
+            cmd_usb_recover([], quiet=True, attempts=1)
+        except Exception as e:      # never block suspend
+            log(f"USB check failed: {e}")
         return
     if os.path.exists(LID_FLAG):
         try:
@@ -174,6 +335,10 @@ def cmd_hook(phase):
             os.unlink(LID_FLAG)
         except OSError as e:
             log(f"lid wakeup restore: {e.strerror}")
+    try:                            # the suspend reset a dwc3 core whose xHCI we left unbound
+        cmd_usb_recover([], quiet=True)
+    except Exception as e:
+        log(f"USB check after wake failed: {e}")
 
 
 def cmd_status():
@@ -185,6 +350,13 @@ def cmd_status():
         log("   all providers synced")
     log(f"   multiport USB wakeup: {read(f'{MP_USB}/power/wakeup', '?')}   "
         f"lid wakeup: {read(f'{GPIO_KEYS}/power/wakeup', '?')}   GMU: {read(f'{GMU}/power/runtime_status', '?')}")
+    dead = dead_xhcis()
+    parts = []
+    for x, p in sorted(xhci_devices().items()):
+        state = ("no driver: comes back after the next suspend" if not os.path.exists(f"{p}/{x}/driver") else
+                 "DEAD, suspend will fail (sudo zenbook-a14-socsleep usb-recover)" if x in dead else "ok")
+        parts.append(f"{x} ({os.path.basename(p)}) {state}")
+    log("   xHCI: " + "; ".join(parts))
     if os.geteuid() == 0 and os.path.isdir(QCOM_STATS):
         counts = []
         for n in ("aosd", "cxsd", "ddr"):
@@ -201,6 +373,8 @@ def main():
     b.add_argument("--gmu-wait", type=int, default=GMU_WAIT_S, help="seconds to wait for the GPU GMU")
     h = sub.add_parser("hook")
     h.add_argument("phase", choices=("pre", "post"))
+    r = sub.add_parser("usb-recover")
+    r.add_argument("names", nargs="*", help="xhci-hcd.N.auto or aN00000.usb: re-bind even if healthy")
     sub.add_parser("status")
     args = p.parse_args()
     check_machine()
@@ -211,6 +385,8 @@ def main():
         raise SystemExit("needs root")
     if args.cmd == "boot":
         sys.exit(cmd_boot(args.gmu_wait))
+    if args.cmd == "usb-recover":
+        sys.exit(cmd_usb_recover(args.names))
     cmd_hook(args.phase)
 
 

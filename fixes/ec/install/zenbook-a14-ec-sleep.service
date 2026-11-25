@@ -9,9 +9,13 @@ Type=oneshot
 RemainAfterExit=yes
 SyslogIdentifier=zenbook-a14-ec
 TimeoutSec=20
-# ExecStart runs just before suspend; ExecStop runs on wake, when suspend.target goes away.
+# ExecStart runs just before suspend; ExecStop runs on wake, when sleep.target goes away.
 ExecStart=-/usr/local/sbin/zenbook-a14-ec hook pre
 ExecStop=-/usr/local/sbin/zenbook-a14-ec hook post
 
 [Install]
-WantedBy=suspend.target hybrid-sleep.target suspend-then-hibernate.target
+# sleep.target, not suspend.target: when the suspend itself fails, suspend.target's start job
+# fails and the target never becomes active, so StopWhenUnneeded= is never re-checked and this
+# unit stayed active (post hook not run) until shutdown, 12 h on 2026-11-24. sleep.target is
+# reached before the suspend and stopped after it, whether it worked or not.
+WantedBy=sleep.target

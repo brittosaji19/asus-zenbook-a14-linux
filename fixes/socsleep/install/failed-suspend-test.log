@@ -1,0 +1,60 @@
+== Wed Nov 25 10:53:25 PM IST 2026  kernel 7.3.4-300.fc45.aarch64
+== sleep.target wants: zenbook-a14-socsleep-sleep.service zenbook-a14-ec-sleep.service
+== suspend.target wants:  (should not list the hook units)
+== units: zenbook-a14-ec-sleep=inactive zenbook-a14-socsleep-sleep=inactive 
+   all providers synced
+   multiport USB wakeup: disabled   lid wakeup: enabled   GMU: active
+   xHCI: xhci-hcd.1.auto (a400000.usb) ok; xhci-hcd.2.auto (a600000.usb) no driver: comes back after the next suspend; xhci-hcd.3.auto (a800000.usb) ok
+   deep sleep entries since boot: aosd 718, cxsd 1239, ddr 1240
+
+== STAGE 1: forced failed suspend. The screen may lock; nothing sleeps.
+stage 1? [Enter = go, s = skip] 
+== STAGE 2: re-bind a USB-C xHCI with nothing on it
+   /:  Bus 001.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/2p, 480M
+   /:  Bus 002.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/2p, 10000M
+   /:  Bus 005.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 480M
+   /:  Bus 006.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 10000M
+stage 2? (unplug everything from the USB-C port you want to test first) [Enter = go, s = skip] 
+== STAGE 4: the real case, needs the monitor (USB-C with USB passthrough)
+stage 4? unplug the monitor first, plug it into a USB-C port when asked [Enter = go, s = skip]    !! a600000.usb (xhci-hcd.2.auto) has no driver right now: that port has no USB until the next suspend. Use the other port, or skip and suspend first.
+   plug the monitor in now. Waiting up to 90 s for an xHCI to die...
+   no xHCI died in 90 s; it came up USB2 only: INCONCLUSIVE, replug (flipped) and retry
+   /:  Bus 001.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/2p, 480M
+   /:  Bus 002.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/2p, 10000M
+   /:  Bus 005.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 480M
+   /:  Bus 006.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 10000M
+
+== STAGE 5: which USB-C mode the monitor ends in, and whether the xHCI survives it
+   (with the monitor in USB 2.0 mode the PHY should switch to DP only right before it dies)
+stage 5? unplug the monitor first [Enter = go, s = skip]    5a: set the monitor's USB-C option to USB 3 / high data speed (2-lane DP + USB3)
+   set? [Enter = go, s = skip]    !! a600000.usb (xhci-hcd.2.auto) has no driver right now: that port has no USB until the next suspend. Use the other port, or skip and suspend first.
+   5a monitor in USB 3 mode: plug the monitor in now; watching 60 s
+   5a monitor in USB 3 mode: xHCI SURVIVED 60 s; it came up USB2 only: INCONCLUSIVE, replug (flipped) and retry
+   /:  Bus 001.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/2p, 480M
+   /:  Bus 002.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/2p, 10000M
+   /:  Bus 005.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 480M
+   /:  Bus 006.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 10000M
+   [4064.144115] qcom-qmp-combo-phy fd5000.phy: typec_mux_set: switching from qmpphy mode 1=DP-only to 2=USB3-only
+   [4064.458504] qcom-qmp-combo-phy fd5000.phy: typec_mux_set: same qmpphy mode, bail out
+   [4064.627048] qcom-qmp-combo-phy fd5000.phy: typec_mux_set: switching from qmpphy mode 2=USB3-only to 0=USB3+DP
+   [4064.945125] qcom-qmp-combo-phy fd5000.phy: typec_mux_set: same qmpphy mode, bail out
+   [4065.877066] qcom-qmp-combo-phy fd5000.phy: typec_mux_set: same qmpphy mode, bail out
+   unplug the monitor, then continue [Enter = go, s = skip]    5b: now set it back to USB 2.0 (4-lane DP + USB2)
+   set? [Enter = go, s = skip]    !! a600000.usb (xhci-hcd.2.auto) has no driver right now: that port has no USB until the next suspend. Use the other port, or skip and suspend first.
+   5b monitor in USB 2.0 mode: plug the monitor in now; watching 60 s
+   5b monitor in USB 2.0 mode: xHCI SURVIVED 60 s; it came up USB2 only: INCONCLUSIVE, replug (flipped) and retry
+   /:  Bus 001.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/2p, 480M
+   /:  Bus 002.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/2p, 10000M
+   /:  Bus 005.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 480M
+   /:  Bus 006.Port 001: Dev 001, Class=root_hub, Driver=xhci-hcd/1p, 10000M
+   [4127.527026] qcom-qmp-combo-phy fd5000.phy: typec_mux_set: switching from qmpphy mode 0=USB3+DP to 2=USB3-only
+   [4127.836324] qcom-qmp-combo-phy fd5000.phy: typec_mux_set: same qmpphy mode, bail out
+   [4128.003023] qcom-qmp-combo-phy fd5000.phy: typec_mux_set: switching from qmpphy mode 2=USB3-only to 1=DP-only
+   [4128.324056] qcom-qmp-combo-phy fd5000.phy: typec_mux_set: same qmpphy mode, bail out
+   [4129.260023] qcom-qmp-combo-phy fd5000.phy: typec_mux_set: same qmpphy mode, bail out
+   unplug the monitor, then continue [Enter = go, s = skip] 
+== done. Log: /home/brittosaji/playground/zenbook-a14/fixes/socsleep/install/failed-suspend-test.log
+   all providers synced
+   multiport USB wakeup: disabled   lid wakeup: enabled   GMU: active
+   xHCI: xhci-hcd.1.auto (a400000.usb) ok; xhci-hcd.2.auto (a600000.usb) no driver: comes back after the next suspend; xhci-hcd.3.auto (a800000.usb) ok
+   deep sleep entries since boot: aosd 718, cxsd 1239, ddr 1240

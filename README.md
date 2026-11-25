@@ -15,7 +15,7 @@ zenbook-a14 rebuild [KERNEL] [FIX...]        # as your user, not with sudo
 | poweroff | Shut Down really powers off (PSCI SYSTEM_OFF module) | fixes/poweroff | yes |
 | lid | closing the lid suspends on 7.3 (lid IRQ dual-edge fix) | fixes/lid | yes |
 | ec | fan follows the real CPU temperature; EC told about suspend | fixes/ec | no |
-| socsleep | SoC reaches deep sleep: stuck sync_state() forced, two false wake sources off | fixes/socsleep | no |
+| socsleep | SoC reaches deep sleep: stuck sync_state() forced, two false wake sources off; a dead USB-C xHCI is re-bound before suspend | fixes/socsleep | no |
 | fnkeys | Fn keys: brightness, keyboard backlight, touchpad toggle | fixes/fnkeys | no |
 | speaker | DSP speaker protection, volume ceiling kept (stage A) | fixes/speaker | yes |
 | speaker-stage-b | ceiling lifted under calibrated protection | fixes/speaker | yes |

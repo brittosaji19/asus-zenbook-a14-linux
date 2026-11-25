@@ -15,7 +15,7 @@ FIX              what                                                     per ke
 poweroff         Shut Down really powers off (PSCI SYSTEM_OFF module)        yes
 lid              closing the lid suspends on 7.3 (lid IRQ dual-edge fix)     yes
 ec               fan from the real CPU temperature; EC told about suspend    no
-socsleep         SoC reaches deep sleep (stuck sync_state, false wakes)      no
+socsleep         deep sleep (stuck sync_state, false wakes, dead USB xHCI)   no
 fnkeys           Fn keys: screen brightness, keyboard backlight, touchpad    no
 speaker          DSP speaker protection, volume ceiling kept (stage A)       yes
 speaker-stage-b  ceiling lifted under calibrated protection (stage B)        yes
@@ -215,7 +215,10 @@ ec_enable() {
 	selinux_fix /usr/local/sbin/zenbook-a14-ec /etc/systemd/system/zenbook-a14-ec-sleep.service \
 		/etc/systemd/system/zenbook-a14-ec-temp.service
 	reload_units
-	systemctl enable -q zenbook-a14-ec-sleep.service zenbook-a14-ec-temp.service || return 1
+	# reenable: drops links from an older [Install] (the sleep unit moved from suspend.target to
+	# sleep.target on 2026-11-25), so it isn't pulled in twice
+	systemctl reenable -q zenbook-a14-ec-sleep.service || return 1
+	systemctl enable -q zenbook-a14-ec-temp.service || return 1
 	systemctl restart zenbook-a14-ec-temp.service || return 1
 	say "   temperature service running, suspend unit enabled"
 }
@@ -242,7 +245,8 @@ socsleep_enable() {
 	selinux_fix /usr/local/sbin/zenbook-a14-socsleep /etc/systemd/system/zenbook-a14-socsleep.service \
 		/etc/systemd/system/zenbook-a14-socsleep-sleep.service
 	reload_units
-	systemctl enable -q zenbook-a14-socsleep.service zenbook-a14-socsleep-sleep.service || return 1
+	systemctl reenable -q zenbook-a14-socsleep-sleep.service || return 1   # see ec_enable
+	systemctl enable -q zenbook-a14-socsleep.service || return 1
 	systemctl restart zenbook-a14-socsleep.service || return 1
 	say "   boot unit started (journalctl -t zenbook-a14-socsleep), suspend unit enabled"
 }
@@ -251,6 +255,10 @@ socsleep_disable() {
 	systemctl disable -q --now zenbook-a14-socsleep.service zenbook-a14-socsleep-sleep.service 2>/dev/null
 	rm -f /etc/systemd/system/zenbook-a14-socsleep.service /etc/systemd/system/zenbook-a14-socsleep-sleep.service \
 		/usr/local/sbin/zenbook-a14-socsleep
+	local f
+	for f in /run/zenbook-a14-socsleep/usb-wakeup-off-*; do   # a USB-C controller whose xHCI couldn't be re-bound
+		[ -e "$f" ] && echo enabled > "/sys/devices/platform/soc@0/${f##*usb-wakeup-off-}/power/wakeup" 2>/dev/null
+	done
 	rm -rf /run/zenbook-a14-socsleep
 	reload_units
 	echo enabled > /sys/devices/platform/soc@0/a400000.usb/power/wakeup 2>/dev/null
