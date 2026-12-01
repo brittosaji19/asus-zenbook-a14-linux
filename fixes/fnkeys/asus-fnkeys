@@ -59,6 +59,10 @@ def feature(fd, payload):
 
 def set_kbd_light(fd, level):
     feature(fd, b"\x5aASUS Tech.Inc.\x00")   # init handshake (harmless to repeat)
+    # The EC sleep hook's sequence, the one measured to work (fixes/ec): without 5a d0 8f 01
+    # the keyboard ignored the level after a full power-off; only the post-suspend hook sent
+    # it, so Fn+F4 did nothing until the first suspend (2026-12-02).
+    feature(fd, bytes([0x5a, 0xd0, 0x8f, 0x01]))
     feature(fd, bytes([0x5a, 0xba, 0xc5, 0xc4, level]))
     save("kbd-level", level)
 

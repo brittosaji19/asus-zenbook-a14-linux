@@ -1,0 +1,20 @@
+[Unit]
+Description=Zenbook A14: tell the EC the OS is up, and about power-off (S5), as Windows does
+Documentation=file:///home/brittosaji/playground/zenbook-a14/fixes/ec/README.md
+# Starts before the temperature service, so at shutdown it stops after it: the S5 notification
+# is the last thing the EC hears.
+Before=zenbook-a14-ec-temp.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+SyslogIdentifier=zenbook-a14-ec
+TimeoutSec=20
+# \_SB.FECI._DSM fn 0x15: with 1 at boot (Windows also sends 0x86=1 from I2C6._REG at every
+# boot), with 0 before S4/S5. Without the S5 pair every Shut Down restarted the laptop.
+ExecStart=-/usr/local/sbin/zenbook-a14-ec os-up
+# Only while systemd is powering off: a reboot, or stopping this unit, leaves the EC alone.
+ExecStop=-/usr/local/sbin/zenbook-a14-ec os-down --if-poweroff
+
+[Install]
+WantedBy=multi-user.target

@@ -30,7 +30,17 @@ that "just rebooted" was probably the same thing.
 |---|---|
 | stock, charger in | restarts (3/3) |
 | stock, charger out | ? |
-| PSCI direct, charger in | ? |
+| PSCI direct (this module loaded), 2026-12-02, 4 power-offs | **restarts every time**: next kernel 18-21 s after `poweroff.target`, as fast as a reboot (no button press) |
+| PSCI direct, charger out | probably restarts too (charger unplugged right after the last one; its state at the time isn't logged) |
+| EC told about S5 first (`../ec`, `zenbook-a14-ec-power.service`) | ? |
+
+**2026-12-02: this module is not enough.** With it loaded the laptop still came back on after
+every Shut Down. The new lead is the EC. Windows calls `\_SB.FECI._DSM` fn 0x15 with 0 before
+S4/S5, which sends the EC `ECCW(0x02, 0x86, 0)` + `ECCW(0x02, 0x87, 5)`, and Linux sent nothing.
+That is now `zenbook-a14-ec-power.service` in `../ec` (README there). Test it first with this
+module still enabled. If the laptop then stays off, test once more with
+`sudo ../../zenbook-a14 disable poweroff`, to see whether the stock UEFI path works too and this
+module can go.
 
 If the screen goes dark but the laptop never turns off, hold the power button 10 s
 (the filesystems are already unmounted by then).
@@ -42,4 +52,4 @@ If the screen goes dark but the laptop never turns off, hold the power button 10
 ## Kernel updates
 `kernels/<kernel>/zenbook_psci_poweroff.ko` is built per kernel by `../../zenbook-a14 rebuild <kernel> poweroff`
 (from `Makefile` + `zenbook_psci_poweroff.c`, in `~/.cache/zenbook-a14/work/`). Built so far:
-7.3.4-300.fc45.
+7.3.4-300.fc45, 7.3.6-300.fc45.

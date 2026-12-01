@@ -13,9 +13,9 @@ usage: zenbook-a14 status
 
 FIX              what                                                     per kernel
 pdc              GPIO IRQ storm on 7.3.5+ (erratic keyboard): PDC pass-through yes
-poweroff         Shut Down really powers off (PSCI SYSTEM_OFF module)        yes
+poweroff         PSCI SYSTEM_OFF at power-off (alone did NOT stop restarts)  yes
 lid              closing the lid suspends on 7.3 (lid IRQ dual-edge fix)     yes
-ec               fan from the real CPU temperature; EC told about suspend    no
+ec               fan from the real CPU temp; EC told about suspend/power-off no
 socsleep         deep sleep (stuck sync_state, false wakes, dead USB xHCI)   no
 fnkeys           Fn keys: screen brightness, keyboard backlight, touchpad    no
 soundwire        SoundWire clock-stop IRQ race (upstream fix; drop-outs remain) yes
@@ -294,25 +294,30 @@ lid_rebuild() {	# KERNEL WORKDIR SRC
 ec_enable() {
 	local u
 	install -Dm755 "$P_EC/zenbook-a14-ec" /usr/local/sbin/zenbook-a14-ec || return 1
-	for u in zenbook-a14-ec-sleep.service zenbook-a14-ec-temp.service; do
+	for u in zenbook-a14-ec-sleep.service zenbook-a14-ec-temp.service zenbook-a14-ec-power.service; do
 		install -Dm644 "$P_EC/install/$u" "/etc/systemd/system/$u" || return 1
 	done
 	selinux_fix /usr/local/sbin/zenbook-a14-ec /etc/systemd/system/zenbook-a14-ec-sleep.service \
-		/etc/systemd/system/zenbook-a14-ec-temp.service
+		/etc/systemd/system/zenbook-a14-ec-temp.service /etc/systemd/system/zenbook-a14-ec-power.service
 	reload_units
 	# reenable: drops links from an older [Install] (the sleep unit moved from suspend.target to
 	# sleep.target on 2026-11-25), so it isn't pulled in twice
 	systemctl reenable -q zenbook-a14-ec-sleep.service || return 1
+	# power unit first: its start sends the OS-up notification before temperatures are pushed
+	systemctl enable -q zenbook-a14-ec-power.service || return 1
+	systemctl restart zenbook-a14-ec-power.service || return 1
 	systemctl enable -q zenbook-a14-ec-temp.service || return 1
 	systemctl restart zenbook-a14-ec-temp.service || return 1
-	say "   temperature service running, suspend unit enabled"
+	say "   temperature service running, suspend and power-off units enabled"
 }
 
 ec_disable() {
 	systemctl disable -q --now zenbook-a14-ec-temp.service 2>/dev/null
 	systemctl disable -q zenbook-a14-ec-sleep.service 2>/dev/null
+	# its stop only notifies the EC while powering off, so this sends nothing
+	systemctl disable -q --now zenbook-a14-ec-power.service 2>/dev/null
 	rm -f /etc/systemd/system/zenbook-a14-ec-sleep.service /etc/systemd/system/zenbook-a14-ec-temp.service \
-		/usr/local/sbin/zenbook-a14-ec
+		/etc/systemd/system/zenbook-a14-ec-power.service /usr/local/sbin/zenbook-a14-ec
 	rm -rf /var/lib/zenbook-a14-ec /run/zenbook-a14-ec
 	reload_units
 	say "   removed (EC has 75 degC again: fan on, as at boot)"
@@ -875,7 +880,7 @@ cmd_status() {
 	say "   boot: $([ -e /etc/modules-load.d/zenbook-lid-fix.conf ] && echo on || echo off)  loaded: $([ -d /sys/module/zenbook_lid_fix ] && echo yes || echo no)"
 	say "   built for: ${built:-none}  installed for: ${inst:-none}"
 	hdr "ec"
-	say "   temperature service: $(systemctl is-active zenbook-a14-ec-temp.service 2>/dev/null)  suspend unit: $(systemctl is-enabled zenbook-a14-ec-sleep.service 2>/dev/null)"
+	say "   temperature service: $(systemctl is-active zenbook-a14-ec-temp.service 2>/dev/null)  suspend unit: $(systemctl is-enabled zenbook-a14-ec-sleep.service 2>/dev/null)  power-off unit: $(systemctl is-enabled zenbook-a14-ec-power.service 2>/dev/null)"
 	[ -f /usr/local/sbin/zenbook-a14-ec ] && ! cmp -s /usr/local/sbin/zenbook-a14-ec "$P_EC/zenbook-a14-ec" &&
 		say "   installed copy differs from $P_EC (sudo zenbook-a14 enable ec)"
 	[ "$(id -u)" -eq 0 ] && [ -x /usr/local/sbin/zenbook-a14-ec ] && /usr/local/sbin/zenbook-a14-ec status 2>/dev/null | sed -n '2,3p'

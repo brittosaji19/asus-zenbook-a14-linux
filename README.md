@@ -49,9 +49,9 @@ zenbook-a14 rebuild [KERNEL] [FIX...]        # as your user, not with sudo
 | FIX | what | directory | per kernel |
 |---|---|---|---|
 | pdc | erratic keyboard on 7.3.5+: GPIO interrupt storm, PDC reset to pass-through mode | fixes/pdc | yes |
-| poweroff | Shut Down really powers off (PSCI SYSTEM_OFF module) | fixes/poweroff | yes |
+| poweroff | power off with PSCI SYSTEM_OFF instead of UEFI (on its own it did NOT stop Shut Down restarting; see ec) | fixes/poweroff | yes |
 | lid | closing the lid suspends on 7.3 (lid IRQ dual-edge fix) | fixes/lid | yes |
-| ec | fan follows the real CPU temperature; EC told about suspend | fixes/ec | no |
+| ec | fan follows the real CPU temperature; EC told about suspend, and (2026-12-02, untested) about power-off | fixes/ec | no |
 | socsleep | SoC reaches deep sleep: stuck sync_state() forced, two false wake sources off; a dead USB-C xHCI is re-bound before suspend | fixes/socsleep | no |
 | fnkeys | Fn keys: brightness, keyboard backlight, touchpad toggle | fixes/fnkeys | no |
 | soundwire | upstream fix for a SoundWire clock-stop IRQ race (6c067677192f); the speaker drop-outs it targeted are NOT fixed yet | fixes/soundwire | yes |
@@ -201,6 +201,16 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
   set-card-profile alsa_card.platform-sound "HiFi (HDMI2, Headset, Mic, Speaker)"`). The
   service now keeps the profile to restore in `/var/lib/spkr-vi-feedback/profile-off` until
   it's back: after the 5 s, on stop, from its main loop (after a reboot), and in `uninstall.sh`.
+- 2026-12-02: **Shut Down still restarts.** With the PSCI module loaded, all 4 power-offs came
+  back on 18-21 s later, as fast as a reboot. So `poweroff` alone doesn't fix it. New lead: the
+  EC is never told about S5. Windows sends `ECCW(0x02, 0x86, 0)` + `ECCW(0x02, 0x87, 5)` through
+  `\_SB.FECI._DSM` fn 0x15 before S4/S5, and the OS-up pair at boot. New
+  `zenbook-a14-ec-power.service` in `ec` sends the same: OS-up at boot, S5 only while powering off
+  (not on reboots). Checked offline (dry run, job detection). Installed 2026-12-02 02:30: the EC
+  accepted the OS-up pair (both ECCW ok). The power-off itself is not tested yet (`fixes/ec`).
+- 2026-12-02: **Fn+F4 keyboard backlight did nothing** after the power cycles. `asus-fnkeys` never
+  sent `5a d0 8f 01`, which the EC sleep hook sends before each level. It does now (`fixes/fnkeys`).
+  Not checked on the hardware yet.
 
 ## Not covered
 - Installing speaker/camera for a kernel that isn't running. Their scripts check the live device

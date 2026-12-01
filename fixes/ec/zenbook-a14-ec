@@ -16,6 +16,11 @@ tree and has no driver for it, so two things never happen:
    ECWB(0xC6, 0x00, degC). The EC drives the fan from that value. Under Linux it
    keeps what it held at boot (75 degC here), so the fan runs at ~3300 rpm all
    the time, awake or asleep.
+3. OS up / power-off. \\_SB.FECI._DSM fn 0x15 ("Send EC enable/disable
+   functionalities"): with 1 (and I2C6._REG at every boot) ECCW(0x02, 0x87, 0) +
+   ECCW(0x02, 0x86, 1); with 0, before S4/S5, ECCW(0x02, 0x86, 0) +
+   ECCW(0x02, 0x87, 5). Linux sent neither, and every Shut Down restarted the
+   laptop 18-21 s later (2026-12-02), so the power-off pair is the likely cause.
 
 Source: DSDT for BIOS UX3407QA.305 (aarch64-laptops/build,
 misc/asus-zenbook-a14-ux3407q/dsdt.dsl). Keyboard backlight: HID feature report
@@ -32,6 +37,9 @@ Usage: zenbook-a14-ec [--dry-run] COMMAND
   socstats [show|save|report]  Qualcomm SoC sleep counters (debugfs qcom_stats)
   selftest               awake test of the sleep notifications
   hook pre|post          what zenbook-a14-ec-sleep.service runs around suspend
+  os-up                  FECI fn 0x15(1): the OS is up (S0), as at every Windows boot
+  os-down [--if-poweroff]  FECI fn 0x15(0): going to S5; with --if-poweroff only while
+                         systemd is powering off (not on a reboot)
 --dry-run prints the I2C/HID traffic instead of sending it (no root needed).
 """
 
@@ -63,9 +71,12 @@ SENS_HOST_TEMP = 0x00
 SENS_THERMISTORS = (0x01, 0x0A, 0x0B)
 
 NOTIFY_CMD = 0x02
-NOTIFY = {"display": 0x81, "standby": 0x85, "lowpower": 0x84}
+NOTIFY = {"display": 0x81, "standby": 0x85, "lowpower": 0x84, "ecfunc": 0x86, "powerstate": 0x87}
+SLEEP_NOTIFY = ("display", "lowpower", "standby")      # what `notify` may send by hand
 ENTER = (("display", 0), ("standby", 1), ("lowpower", 1))
 EXIT = (("lowpower", 0), ("standby", 0), ("display", 1))
+OS_UP = (("powerstate", 0), ("ecfunc", 1))      # FECI._DSM fn 0x15(1), in its order
+OS_DOWN = (("ecfunc", 0), ("powerstate", 5))    # FECI._DSM fn 0x15(0): S5
 
 EC_TEMP_FALLBACK = 75               # what the EC held at boot with no host reporting
 # Highest value left in the EC for sleep. The fan's lowest step (~2980 rpm) has hysteresis:
@@ -646,6 +657,18 @@ def cmd_hook(ec, phase, dry):
         log(f"sleep report unavailable: {e}")
 
 
+def powering_off():
+    """True while systemd is powering off: PID 1 still answers during shutdown, and a power-off
+    has a start job queued for poweroff.target (a reboot has reboot.target instead)."""
+    try:
+        out = subprocess.run(["systemctl", "list-jobs", "--no-legend", "--plain"],
+                             capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError) as e:
+        log(f"could not list systemd jobs: {e}")
+        return False
+    return any(line.split()[1:2] == ["poweroff.target"] for line in out.splitlines())
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--dry-run", action="store_true", help="print traffic, send nothing")
@@ -661,7 +684,7 @@ def main():
     sub.add_parser("standby-enter")
     sub.add_parser("standby-exit")
     n = sub.add_parser("notify")
-    n.add_argument("name", choices=sorted(NOTIFY))
+    n.add_argument("name", choices=SLEEP_NOTIFY)
     n.add_argument("value", type=int, choices=(0, 1))
     k = sub.add_parser("kbd")
     k.add_argument("level", type=int, choices=range(KBD_MAX + 1))
@@ -670,6 +693,9 @@ def main():
     sub.add_parser("selftest")
     h = sub.add_parser("hook")
     h.add_argument("phase", choices=("pre", "post"))
+    sub.add_parser("os-up")
+    o = sub.add_parser("os-down")
+    o.add_argument("--if-poweroff", action="store_true", help="only while systemd is powering off")
     args = p.parse_args()
 
     if not args.dry_run and os.geteuid() != 0:
@@ -718,6 +744,13 @@ def main():
         sys.exit(0 if ec.sequence(EXIT) else 1)
     elif args.cmd == "notify":
         sys.exit(0 if ec.notify(args.name, args.value) else 1)
+    elif args.cmd == "os-up":
+        sys.exit(0 if ec.sequence(OS_UP) else 1)
+    elif args.cmd == "os-down":
+        if args.if_poweroff and not powering_off():
+            log("not powering off (reboot, or the unit was stopped): EC not told about S5")
+            return
+        sys.exit(0 if ec.sequence(OS_DOWN) else 1)
     elif args.cmd == "selftest":
         cmd_selftest(ec, args)
 

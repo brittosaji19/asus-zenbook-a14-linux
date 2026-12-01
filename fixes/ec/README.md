@@ -80,6 +80,35 @@ paused (EC holding 38 °C while the laptop was in use), keyboard backlight off. 
 `WantedBy=sleep.target`, which is reached before and stopped after every attempt, and the daemon
 ignores a stale flag. `zenbook-a14 enable ec` uses `systemctl reenable` to drop the old links.
 
+## Shut Down restarts the laptop: the EC is never told about S5 (2026-12-02, untested)
+Shut Down came back on by itself every time: the next kernel started 18-21 s after
+`poweroff.target`, as fast as a reboot, even with `../poweroff`'s PSCI module loaded (4 times
+on 2026-12-02). The DSDT has no `_PTS`/`_S5`. Windows-on-ARM tells the EC through
+`\_SB.FECI._DSM` (UUID 8b1eee2f-491a-43aa-8082-783b867ead37, the device whose fn 1 is "Temp to
+EC"), fn 0x15 "Send EC enable/disable functionalities":
+
+| fn 0x15 arg | EC writes, in order | other state | when |
+|---|---|---|---|
+| 1 | `ECCW(0x02, 0x87, 0)`, `ECCW(0x02, 0x86, 1)` | FNHB=0, S4RE=1, ECRD=1 | OS up. `I2C6._REG` also sends `0x86=1` at every boot |
+| 0 | `ECCW(0x02, 0x86, 0)`, `ECCW(0x02, 0x87, 5)` | FNHB=1 ("fan hibernate"), S4RE=2, ECRD=0, `PMGK.OEMN(0x10)` (only reads the charger state) | before S4/S5 |
+
+Linux never sent either, so the EC sees power drop without an S5 notice. That is the likely
+reason it turns the laptop back on. 0x87 reads as the power state (0 = S0, 5 = S5) and 0x86
+as "EC functionalities" (1 = OS running).
+
+Fix: `zenbook-a14-ec-power.service` (part of `enable ec`). Its start runs `zenbook-a14-ec
+os-up` (fn 0x15(1), every boot, before the temperature service). Its stop runs `os-down
+--if-poweroff`: fn 0x15(0), but only while systemd has a `poweroff.target` job queued, so a
+reboot or a stop of the unit sends nothing. The unit stops after the temperature service (whose
+stop writes 75 °C), so the S5 notice is the last thing the EC hears. Checked offline: the dry run
+gives the DSDT's order and bytes. `powering_off()` is true for a queued `poweroff.target` and
+false for `reboot.target` or no job.
+
+Test: `sudo zenbook-a14 enable ec`, then Shut Down. It should stay off; press the power button,
+then `journalctl -b -1 -t zenbook-a14-ec | tail -3` should show `EC ecfunc=0` /
+`EC powerstate=5 ... ok`. Try with the charger plugged in and unplugged. If it stays off, repeat
+once with `sudo zenbook-a14 disable poweroff`, to see whether the PSCI module is still needed.
+
 ## Steps
 1. ~~`sudo install/ec-test.sh`~~ done 2026-11-19 (log: `install/ec-test.log`)
 2. ~~`sudo install/fan-test.sh`~~ done 22:00: the real temperature (≈40 °C) stops the fan
