@@ -8,3 +8,6 @@ Module.symvers
 modules.order
 .module-common.o
 __pycache__/
+
+# blog posts (kept out of git)
+/blog/
