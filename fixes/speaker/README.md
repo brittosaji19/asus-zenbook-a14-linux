@@ -244,7 +244,8 @@ installed. Their bundles are still in `kernels/` (see Layout).
   The 7.3.3 and 7.2.15 ones are no longer installed and are kept for reference. Their BASE was inferred from
   the tag (the BASE file came later) and checked: their `vanilla/` files match it blob for blob.
 - `overlay-module/`: source of zenbook_sp_overlay.ko (embeds the compiled dt/ overlay)
-- `acdb/`: SP params extracted from the Windows ACDB (Qualcomm/ASUS data, local use only)
+- `acdb/`: SP params extracted from the Windows ACDB. This is Qualcomm/ASUS data, included only
+  for interoperability. The topologies' calibration blobs are built from it.
 - `scripts/`: the ACDB extractor, decoder, blob generator and V/I check (written for this port)
 - `dt/`, `topology/`: the overlay source, the Zenbook SP m4 and the SP templates from x1e-speakers
 - Build sources: 7.3.6, 7.3.4 and 7.3.3 are from kernel.org stable `v7.3.6` / `v7.3.4` / `v7.3.3` (checked against
