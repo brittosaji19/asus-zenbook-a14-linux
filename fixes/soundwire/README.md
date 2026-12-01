@@ -1,5 +1,10 @@
 # soundwire: the speakers drop out and come back later (SoundWire clock-stop race)
 
+> **Status (2026-12-02): the patch here did NOT stop the drop-outs.** With the patched module
+> loaded, the speaker bus still clashed at the next stream start, and the amps detached again
+> (see "Second boot" below). The upstream patch fixes a real race and is kept, but this machine
+> has another cause. Next test: keep the speaker bus out of clock stop for a boot (below).
+
 > Managed by `../../zenbook-a14` (enable / disable / rebuild for a new kernel); see `../../README.md`.
 
 ## Symptom
@@ -87,9 +92,22 @@ shows `loaded: patched` (build-id), both amps `Attached`, and the speaker servic
 There was one clash at 24.6 s on the headset bus (`6ad0000`, WCD9380 parity error) and none on
 the speaker bus. That bus also clashed on stock boots (145 s and 25493 s on 12-01).
 
-Not yet:
-- days of use with no `bus clsh` on 6b10000 and no UNATTACHED amps. Also check whether the
-  headset-bus clashes keep coming with the patch, and whether they cost anything
+Second boot (2026-12-02 02:01-02:03, patched module still installed and loaded; nothing was
+changed between the boots): the speaker bus (`6b10000`) clashed at 26.5 s (KDE login splash)
+and at 92.1 s, one second after Shut Down was clicked (`LogoutPrompt` 02:03:17), i.e. at the
+logout sound. At 92 s both amps went UNATTACHED and spkr-vi-feedback muted and began its
+profile-off restart. The machine rebooted inside those 5 s, which left the card profile off for
+good (fixed in `../speaker/install/spkr-vi-feedback.sh`, see the main README). **So the patch
+doesn't prevent the failure here.** Every clash so far is at the first stream after the bus
+idled, i.e. at a clock-stop exit.
+
+Next test, this boot only, as root:
+`echo on > /sys/bus/platform/devices/6b10000.soundwire/power/control` keeps the speaker bus out
+of clock stop (`auto` restores it; a reboot does too). Use the laptop normally: login and logout
+sounds, notifications, video. If there are no `bus clsh` on 6b10000 and no UNATTACHED amps,
+clock-stop exit is confirmed as the trigger. Measure the cost too: idle W, and aosd/cxsd
+residency in suspend (the controller has no system-sleep callbacks, so a pinned bus keeps its
+clocks on in suspend as well).
 - the speaker service's profile-restart recovery (spkr-vi-feedback) is unchanged. It should not
   trigger any more. If it does, the amps were lost for some other reason
 

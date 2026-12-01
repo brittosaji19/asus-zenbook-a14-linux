@@ -18,7 +18,7 @@ lid              closing the lid suspends on 7.3 (lid IRQ dual-edge fix)     yes
 ec               fan from the real CPU temperature; EC told about suspend    no
 socsleep         deep sleep (stuck sync_state, false wakes, dead USB xHCI)   no
 fnkeys           Fn keys: screen brightness, keyboard backlight, touchpad    no
-soundwire        speakers drop out (SoundWire clock-stop race, upstream fix) yes
+soundwire        SoundWire clock-stop IRQ race (upstream fix; drop-outs remain) yes
 speaker          DSP speaker protection, volume ceiling kept (stage A)       yes
 speaker-stage-b  ceiling lifted under calibrated protection (stage B)        yes
 camera           front camera (CAMSS, CCI, OV02C10, DT overlay)              yes

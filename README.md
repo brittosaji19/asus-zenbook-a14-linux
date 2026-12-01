@@ -54,7 +54,7 @@ zenbook-a14 rebuild [KERNEL] [FIX...]        # as your user, not with sudo
 | ec | fan follows the real CPU temperature; EC told about suspend | fixes/ec | no |
 | socsleep | SoC reaches deep sleep: stuck sync_state() forced, two false wake sources off; a dead USB-C xHCI is re-bound before suspend | fixes/socsleep | no |
 | fnkeys | Fn keys: brightness, keyboard backlight, touchpad toggle | fixes/fnkeys | no |
-| soundwire | speakers drop out and come back later: SoundWire clock-stop race (upstream 6c067677192f) | fixes/soundwire | yes |
+| soundwire | upstream fix for a SoundWire clock-stop IRQ race (6c067677192f); the speaker drop-outs it targeted are NOT fixed yet | fixes/soundwire | yes |
 | speaker | DSP speaker protection, volume ceiling kept (stage A) | fixes/speaker | yes |
 | speaker-stage-b | ceiling lifted under calibrated protection | fixes/speaker | yes |
 | camera | front camera (CAMSS, CCI, OV02C10, DT overlay) | fixes/camera | yes |
@@ -189,8 +189,18 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
   6c067677192f, not in 7.3.7 or Fedora yet). New fix `soundwire`: Fedora's soundwire-qcom with
   that patch, built for 7.3.6 and 7.3.4 (vanilla == Fedora, W=1 clean, only the two runtime-PM
   functions change). Enabled and booted 2026-12-02 01:50: `loaded: patched`, amps `Attached`.
-  One boot-time clash on the headset bus (6ad0000), none on the speaker bus so far. Still to
-  confirm: no speaker-bus clashes or UNATTACHED amps over days of use.
+  **It doesn't fix the drop-outs:** in the next boot (patched module loaded) the speaker bus
+  clashed at the login sound and at the logout sound, and the amps detached again. Every clash
+  so far is at a clock-stop exit. Next: a boot with the speaker bus kept out of clock stop (see
+  `fixes/soundwire`).
+- 2026-12-02: **"no audio device detected".** The amp drop-out above happened at the logout
+  sound. spkr-vi-feedback then switched the card profile off for its 5 s restart, and the
+  reboot killed it inside those 5 s. WirePlumber saved `off` as the card's profile and restored
+  it at every login (`~/.local/state/wireplumber/default-profile`), so there were no outputs,
+  only "Dummy Output". `disable` / `enable` don't touch it. Fixed by hand (`pactl
+  set-card-profile alsa_card.platform-sound "HiFi (HDMI2, Headset, Mic, Speaker)"`). The
+  service now keeps the profile to restore in `/var/lib/spkr-vi-feedback/profile-off` until
+  it's back: after the 5 s, on stop, from its main loop (after a reboot), and in `uninstall.sh`.
 
 ## Not covered
 - Installing speaker/camera for a kernel that isn't running. Their scripts check the live device

@@ -66,6 +66,7 @@ fifo=/run/spkr-vi.fifo
 state=/var/lib/spkr-vi-feedback
 retries=0
 tick=0
+rtry=0
 
 # V/I data in the latest probe? Samples are 0x80008000 (or 0) when the amplifiers send nothing;
 # with real feedback they never are, even on digital silence (pilot tone, noise).
@@ -139,6 +140,20 @@ amp_regs() {
 	done 2>/dev/null
 }
 
+# The card profile restart_playback switched off, put back. WirePlumber saves the active profile
+# and restores it at every login, so a profile left off (the service stopped, or the machine shut
+# down, inside the 5 s) means no audio device at all, for good: that happened on 2026-12-02. So
+# the profile to restore stays in $state/profile-off until it is back. restore_profile runs right
+# after the 5 s, on stop, and from the main loop (e.g. after a reboot, once PipeWire is up).
+restore_profile() {
+	[ -s "$state/profile-off" ] || { rm -f "$state/profile-off"; return 0; }
+	read -r ruser ruid rcard rprof < "$state/profile-off" || return 1
+	runuser -u "$ruser" -- env XDG_RUNTIME_DIR="/run/user/$ruid" pactl set-card-profile "$rcard" "$rprof" \
+		2>/dev/null || return 1
+	rm -f "$state/profile-off"
+	echo "card profile restored: $rprof"
+}
+
 # Some playback starts leave the amplifiers without V/I for the whole stream, sometimes
 # because they dropped off the SoundWire bus (status UNATTACHED, register reads fail).
 # Restarting the capture does not help; letting the bus runtime suspend (clock stop) and
@@ -155,8 +170,10 @@ restart_playback() {
 	prof=$(pa list cards | sed -n 's/^[[:space:]]*Active Profile: //p' | head -n 1)
 	[ -n "$pcard" ] && [ -n "$prof" ] || { echo "no PipeWire card to restart"; return; }
 	echo "restarting speaker playback (card profile off for 5 s as $user)"
+	mkdir -p "$state"
+	printf '%s %s %s %s\n' "$user" "$uid" "$pcard" "$prof" > "$state/profile-off"
 	pa set-card-profile "$pcard" off && sleep 5
-	pa set-card-profile "$pcard" "$prof"
+	restore_profile || echo "WARNING: card profile not restored yet, retrying"
 }
 
 # No V/I data: restart the capture once, then mute and restart the playback, keep retrying
@@ -220,11 +237,15 @@ stop_vi() {
 	rpid=""
 }
 
-trap 'stop_vi; exit 0' INT TERM
+trap 'stop_vi; restore_profile; exit 0' INT TERM
 
 setup_mixers
 warm_up
 while :; do
+	if [ -e "$state/profile-off" ]; then	# a restart cut short: retry about every 5 s
+		rtry=$((rtry + 1))
+		[ $((rtry % 25)) -eq 1 ] && restore_profile
+	fi
 	if spkr_on; then
 		if [ -z "$pid" ]; then
 			start_vi
