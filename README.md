@@ -1,5 +1,41 @@
 # zenbook-a14: every Zenbook A14 (UX3407QA) Linux workaround, in one tree
 
+> [!CAUTION]
+> **Use at your own risk. These fixes can crash your system, lose unsaved work or damage your
+> hardware.**
+>
+> This is an unofficial, personal set of workarounds for **one** laptop: the ASUS Zenbook A14
+> **UX3407QA** (Snapdragon X1P42100), firmware UX3407QA.315, running Fedora 44/45 aarch64 with the
+> exact kernels listed below. It is not affiliated with or endorsed by ASUS, Qualcomm or Fedora. It
+> comes with **no warranty of any kind**, and you alone are responsible for what it does to your
+> machine.
+>
+> What enabling it does:
+> - **It replaces in-kernel drivers with patched builds** and loads out-of-tree modules. These
+>   modules change the live device tree, write private kernel structures (`lid`) and make a
+>   secure-monitor register write (`pdc`). A bug in any of them can freeze the machine. One early
+>   camera test did exactly that.
+> - **It drives the embedded controller directly over I²C** (`ec`) to control the fan. If that
+>   goes wrong, the fan can stay off when it should be running. Watch your temperatures after
+>   enabling it.
+> - **It can destroy your speakers.** `speaker-stage-b` lifts the kernel's amplifier limits
+>   (+21 dB) and relies on DSP speaker protection that was calibrated on *my* unit. Never enable
+>   stage B before you've verified the protection on your own unit (see
+>   `fixes/speaker/README.md`).
+> - **It forces power-management state** (`socsleep`): it forces `sync_state()`, turns off wakeup
+>   sources and unbinds USB controllers around suspend.
+> - **Some bundles are built but not yet tested on the hardware.** Speaker and camera on 7.3.6
+>   are among them; see the "Verified" notes below.
+>
+> Before you start:
+> - Keep a stock fallback kernel in GRUB, and have backups.
+> - Read each fix's README.
+> - Run the `install/*-test.sh` scripts, which only affect the current boot, before `enable`.
+> - Remember that `sudo zenbook-a14 disable` returns you to stock Fedora.
+>
+> **Don't use this on any other model** (including the Snapdragon X Elite Zenbook A14), **distro or
+> kernel.** The prebuilt modules only match the exact Fedora kernel they were built for.
+
 Each fix lives in `fixes/<FIX>/` (sources, tests, notes). The `zenbook-a14` script at the top is
 the one place you enable, disable and rebuild them from.
 
