@@ -18,27 +18,29 @@ lid              closing the lid suspends on 7.3 (lid IRQ dual-edge fix)     yes
 ec               fan from the real CPU temperature; EC told about suspend    no
 socsleep         deep sleep (stuck sync_state, false wakes, dead USB xHCI)   no
 fnkeys           Fn keys: screen brightness, keyboard backlight, touchpad    no
+soundwire        speakers drop out (SoundWire clock-stop race, upstream fix) yes
 speaker          DSP speaker protection, volume ceiling kept (stage A)       yes
 speaker-stage-b  ceiling lifted under calibrated protection (stage B)        yes
 camera           front camera (CAMSS, CCI, OV02C10, DT overlay)              yes
 
-enable   With no FIX: pdc poweroff lid ec socsleep fnkeys, plus speaker / speaker-stage-b / camera if
-         they are already set up (what you want after a kernel update). The pdc, poweroff and lid
-         modules are installed for every installed kernel they have been built for. speaker and camera
+enable   With no FIX: pdc poweroff lid ec socsleep fnkeys soundwire, plus speaker / speaker-stage-b /
+         camera if they are already set up (what you want after a kernel update). The pdc, poweroff,
+         lid and soundwire modules are installed for every installed kernel they have been built for. speaker and camera
          install for the running kernel only. A first speaker install needs
          --variant ftm|test|production. speaker-stage-b takes
          --variant thermaltest-cal|production-cal80|production-cal (default thermaltest-cal).
 disable  With no FIX: everything, back to stock Fedora (reboot for speaker / camera).
 rebuild  KERNEL defaults to the newest installed kernel (it needs kernel-devel for it).
-         With no FIX: pdc poweroff lid speaker camera. Results go to fixes/<fix>/kernels/<KERNEL>/.
+         With no FIX: pdc poweroff lid soundwire speaker camera. Results go to fixes/<fix>/kernels/<KERNEL>/.
          Source comes from the matching upstream stable tag, and its commit is checked against
-         kernel.org. The patched in-tree drivers (speaker, camera) use KERNEL's own patches if
+         kernel.org. The patched in-tree drivers (soundwire, speaker, camera) use KERNEL's own patches if
          fixes/<fix>/kernels/<KERNEL>/patches exists, else the newest kernel's, and are only
          rebuilt when every file those patches touch is unchanged from the version they were
          written for (BASE). Otherwise rebuild stops and saves the upstream diff, because the
          patches need porting first. The lid module is gated the same way on the pinctrl
          sources it copies its struct layouts from. pdc is only built for kernels whose DT gives
          the PDC the x1p42100 compatible while qcom-pdc.c doesn't handle it (else NOT-NEEDED).
+         soundwire is NOT-NEEDED once the kernel's qcom.c has the upstream fix itself.
 EOF
 }
 
@@ -50,17 +52,19 @@ P_LID=$ROOT/fixes/lid
 P_EC=$ROOT/fixes/ec
 P_SOC=$ROOT/fixes/socsleep
 P_FN=$ROOT/fixes/fnkeys
+P_SWR=$ROOT/fixes/soundwire
 P_SP=$ROOT/fixes/speaker
 P_CAM=$ROOT/fixes/camera
 RUNNING=$(uname -r)
-ALL_FIXES=(pdc poweroff lid ec socsleep fnkeys speaker speaker-stage-b camera)
-BUILD_FIXES=(pdc poweroff lid speaker camera)
+ALL_FIXES=(pdc poweroff lid ec socsleep fnkeys soundwire speaker speaker-stage-b camera)
+BUILD_FIXES=(pdc poweroff lid soundwire speaker camera)
 MIRROR=https://github.com/gregkh/linux.git
 KORG=https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
 SRC_PATHS=(/drivers/pinctrl/qcom/pinctrl-msm.c /drivers/pinctrl/qcom/pinctrl-msm.h
 	/drivers/pinctrl/qcom/pinctrl-x1e80100.c /sound/soc/qcom/ /sound/soc/codecs/wsa884x.c
 	/include/uapi/sound/snd_ar_tokens.h /drivers/media/platform/qcom/camss/
-	/drivers/i2c/busses/i2c-qcom-cci.c /drivers/media/i2c/ov02c10.c)
+	/drivers/i2c/busses/i2c-qcom-cci.c /drivers/media/i2c/ov02c10.c
+	/drivers/soundwire/qcom.c /drivers/soundwire/bus.h)
 SP_STATE=/var/lib/zenbook-sp
 CAM_CONF=/etc/modules-load.d/zenbook-cam.conf
 VARIANT=
@@ -370,6 +374,62 @@ fnkeys_disable() {
 }
 
 # ---------------------------------------------------------------------------------------
+# soundwire: patched soundwire-qcom.ko (upstream 6c067677192f), per kernel in
+# fixes/soundwire/kernels/<kernel>/modules/ (or a NOT-NEEDED marker)
+# ---------------------------------------------------------------------------------------
+SWR_DIR=updates/zenbook-swr
+swr_ko() { echo "$(kdir "$P_SWR" "$1")/modules/soundwire-qcom.ko"; }
+swr_not_needed() { [ -e "$(kdir "$P_SWR" "$1")/NOT-NEEDED" ]; }
+swr_in_initrd() { lsinitrd "/boot/initramfs-$1.img" 2>/dev/null | grep -q 'soundwire-qcom'; }
+swr_loaded() {	# which soundwire-qcom is running (by GNU build-id): patched / stock / not loaded
+	local n=/sys/module/soundwire_qcom/notes/.note.gnu.build-id now ours
+	[ -r "$n" ] || { echo "not loaded"; return; }
+	now=$(od -An -tx1 -v "$n" | tr -d ' \n' | tail -c 40)	# the note ends with the 20-byte id
+	ours=$(readelf -n "$(swr_ko "$RUNNING")" 2>/dev/null | sed -n 's/^ *Build ID: //p')
+	[ -n "$ours" ] && [ "$now" = "$ours" ] && echo patched || echo stock
+}
+
+soundwire_enable() {
+	local k n=0 ko b d
+	for k in $(installed_kernels); do
+		if swr_not_needed "$k"; then say "   $k: fixed upstream, not needed"; continue; fi
+		b=$(kdir "$P_SWR" "$k"); ko=$(swr_ko "$k"); [ -f "$ko" ] || continue
+		[ "$(vermagic "$ko")" = "$k" ] || { warn "$ko is not built for $k"; continue; }
+		( cd "$b" && sha256sum -c --quiet SHA256SUMS ) || { warn "$k: bundle checksum mismatch"; continue; }
+		d=/lib/modules/$k/$SWR_DIR
+		install -Dm644 "$ko" "$d/soundwire-qcom.ko" && selinux_fix "$d" && depmod_k "$k" || return 1
+		case $(modinfo -k "$k" -n soundwire_qcom 2>/dev/null) in
+		"$d"/*) ;;
+		*) warn "$k: soundwire_qcom does not resolve to $d"; return 1 ;;
+		esac
+		if swr_in_initrd "$k"; then
+			dracut -f --kver "$k" || return 1
+			say "   $k: initramfs rebuilt (it carries soundwire-qcom)"
+		fi
+		say "   module installed for $k"; n=$((n + 1))
+	done
+	if [ "$n" -eq 0 ]; then
+		swr_not_needed "$RUNNING" && return 0
+		warn "not built for any installed kernel: zenbook-a14 rebuild $RUNNING soundwire"; return 1
+	fi
+	# the sound card holds the module: the patched one only takes over at the next boot
+	[ "$(swr_loaded)" = patched ] || REBOOT+=(soundwire)
+	true
+}
+
+soundwire_disable() {
+	local d k was=0
+	for d in /lib/modules/*/$SWR_DIR; do
+		[ -d "$d" ] || continue
+		k=${d#/lib/modules/}; k=${k%%/*}
+		rm -rf "$d"; depmod_k "$k"; was=1
+		swr_in_initrd "$k" && dracut -f --kver "$k"
+		say "   removed for $k"
+	done
+	if [ "$was" -eq 1 ]; then REBOOT+=(soundwire); else say "   not enabled"; fi
+}
+
+# ---------------------------------------------------------------------------------------
 # speaker / speaker-stage-b: fixes/speaker/install/{install.sh,stageB/*.sh,uninstall.sh}, with
 # the patched modules for each kernel in fixes/speaker/kernels/<kernel>/
 # ---------------------------------------------------------------------------------------
@@ -473,6 +533,11 @@ fetch_src() {	# TAG -> directory with SRC_PATHS checked out (cached)
 			git -C "$d" checkout --quiet 2>/dev/null || return 1
 		say "   $tag = $have (matches kernel.org)" >&2
 		touch "$d.ok"
+	elif [ "$(git -C "$d" sparse-checkout list 2>/dev/null)" != "$(printf '%s\n' "${SRC_PATHS[@]}")" ]; then
+		# cached before a fix added paths: widen it (same verified commit; git checks each blob's id)
+		say "   adding new source paths to the cached $tag" >&2
+		git -C "$d" sparse-checkout set --no-cone "${SRC_PATHS[@]}" >/dev/null 2>&1 &&
+			git -C "$d" checkout --quiet 2>/dev/null || return 1
 	fi
 	echo "$d"
 }
@@ -661,6 +726,57 @@ camera_rebuild() {	# KERNEL WORKDIR SRC
 	say "   bundle: $out: try it with sudo $P_CAM/install/camera-test.sh before enabling"
 }
 
+# --- soundwire: soundwire-qcom.ko with upstream 6c067677192f
+SWR_MOD=drivers/soundwire/soundwire-qcom
+swr_fixed_upstream() {	# QCOM.C: does swrm_runtime_suspend() mask the IRQ before gating hclk?
+	awk '/^static int .*swrm_runtime_suspend\(/ {f = 1}
+		f && /disable_irq\(ctrl->irq\);/ {d = 1}
+		f && /clk_disable_unprepare\(ctrl->hclk\);/ {print (d ? "yes" : "no"); exit}' "$1" | grep -q yes
+}
+
+swr_tree() {	# SRC DIR PATCH...
+	local src=$1 d=$2; shift 2
+	mkdir -p "$d/drivers/soundwire" || return 1
+	cp "$src/drivers/soundwire/qcom.c" "$src/drivers/soundwire/bus.h" "$d/drivers/soundwire/" || return 1
+	src_tree "$d" "$@" || return 1
+	printf 'obj-m += drivers/soundwire/\n' > "$d/Kbuild"
+	printf 'obj-m += soundwire-qcom.o\nsoundwire-qcom-y := qcom.o\n' > "$d/drivers/soundwire/Kbuild"
+}
+
+soundwire_rebuild() {	# KERNEL WORKDIR SRC
+	local k=$1 w=$2 src=$3 base from out fk
+	out=$(kdir "$P_SWR" "$k")
+	[ -f "$src/drivers/soundwire/qcom.c" ] || { warn "no drivers/soundwire/qcom.c in $src"; return 1; }
+	rm -f "$out/NOT-NEEDED"
+	if swr_fixed_upstream "$src/drivers/soundwire/qcom.c"; then
+		mkdir -p "$out" && rm -f "$out/modules/soundwire-qcom.ko" "$out/SHA256SUMS" && touch "$out/NOT-NEEDED"
+		say "   $k: qcom.c masks the interrupt before gating the clock itself (6c067677192f): not needed"
+		return 0
+	fi
+	from=$(patch_source "$P_SWR" "$k") || { warn "no patches in $P_SWR/kernels/*/patches"; return 1; }
+	base=$(cat "$from/BASE")
+	say "   patches from $(basename "$from") (base $base)"
+	if ! gate_patches "$src" "$from"/patches/*.patch; then
+		warn "changed upstream since $base: ${GATE_BAD[*]}"
+		save_upstream_diff "$base" "$src" "$w/soundwire-upstream.diff" "${GATE_BAD[@]}"
+		warn "port the patch to $(kver_tag "$k") (see $P_SWR/README.md): put it in"
+		warn "$out/patches/ with the new base tag in $out/BASE, then rebuild"
+		return 1
+	fi
+	say "   qcom.c unchanged since $base; vanilla build, compared with Fedora's module"
+	swr_tree "$src" "$w/swr-vanilla" && kbuild "$k" "$w/swr-vanilla" "$w/swr-vanilla.log" || return 1
+	fk=$(fedora_ko "$k" "$SWR_MOD"); [ -n "$fk" ] || { say "      Fedora has no $SWR_MOD.ko"; return 1; }
+	same_code "$w/swr-vanilla/$SWR_MOD.ko" "$fk" || { warn "Fedora's $k differs from upstream: not safe to replace"; return 1; }
+	say "   patched build"
+	swr_tree "$src" "$w/swr-patched" "$from"/patches/*.patch &&
+		kbuild "$k" "$w/swr-patched" "$w/swr-patched.log" || return 1
+	[ "$(vermagic "$w/swr-patched/$SWR_MOD.ko")" = "$k" ] || return 1
+	mkdir -p "$out/modules" && take_patches "$from" "$out" || return 1
+	install -m644 "$w/swr-patched/$SWR_MOD.ko" "$out/modules/"
+	kernel_sums "$out" || return 1
+	say "   bundle: $out"
+}
+
 # ---------------------------------------------------------------------------------------
 # commands
 # ---------------------------------------------------------------------------------------
@@ -669,7 +785,7 @@ fn_name() { echo "${1//-/_}"; }
 valid_fix() { local f; for f in "${ALL_FIXES[@]}"; do [ "$f" = "$1" ] && return 0; done; return 1; }
 
 default_enable_set() {
-	echo pdc poweroff lid ec socsleep fnkeys
+	echo pdc poweroff lid ec socsleep fnkeys soundwire
 	[ -e "$SP_STATE/installed" ] && echo speaker
 	[ -e "$SP_STATE/stageB" ] && echo speaker-stage-b
 	[ -e "$CAM_CONF" ] && echo camera
@@ -716,7 +832,7 @@ cmd_rebuild() {
 	[ -d "/lib/modules/$k/kernel" ] || die "kernel $k is not installed (sudo dnf install kernel-$k)"
 	[ "${#fixes[@]}" -gt 0 ] || fixes=("${BUILD_FIXES[@]}")
 	for f in "${fixes[@]}"; do
-		case $f in pdc|poweroff|lid|speaker|camera) ;; *) die "rebuild: $f has nothing to build (only ${BUILD_FIXES[*]})" ;; esac
+		case $f in pdc|poweroff|lid|soundwire|speaker|camera) ;; *) die "rebuild: $f has nothing to build (only ${BUILD_FIXES[*]})" ;; esac
 	done
 	tag=$(kver_tag "$k") || die "cannot map $k to an upstream tag"
 	say "rebuilding for $k (upstream $tag): ${fixes[*]}"
@@ -733,14 +849,14 @@ cmd_rebuild() {
 	if [ "$k" = "$RUNNING" ]; then
 		say "   next: sudo $SELF enable"
 	else
-		say "   next: sudo $SELF enable    (installs pdc/poweroff/lid for $k now; speaker/camera"
+		say "   next: sudo $SELF enable    (installs pdc/poweroff/lid/soundwire for $k now; speaker/camera"
 		say "         install once $k is running: reboot into it and run enable again)"
 	fi
 	[ "${#failed[@]}" -eq 0 ]
 }
 
 cmd_status() {
-	local k built inst f
+	local k built inst f d
 	say "running $RUNNING; installed kernels: $(installed_kernels | tr '\n' ' ')"
 	hdr "pdc"
 	built=$(for k in $(kernels_of "$P_PDC"); do pdc_not_needed "$k" && printf '%s(not needed) ' "$k" || printf '%s ' "$k"; done)
@@ -772,6 +888,12 @@ cmd_status() {
 	say "   service: $(systemctl is-active asus-fnkeys.service 2>/dev/null)  keyboard backlight level: $(cat /var/lib/asus-fnkeys/kbd-level 2>/dev/null || echo -)"
 	[ -f /usr/local/sbin/asus-fnkeys ] && ! cmp -s /usr/local/sbin/asus-fnkeys "$P_FN/asus-fnkeys" &&
 		say "   installed copy differs from $P_FN (sudo zenbook-a14 enable fnkeys)"
+	hdr "soundwire"
+	built=$(for k in $(kernels_of "$P_SWR"); do swr_not_needed "$k" && printf '%s(not needed) ' "$k" || printf '%s ' "$k"; done)
+	inst=$(ls -d /lib/modules/*/$SWR_DIR 2>/dev/null | cut -d/ -f4 | tr '\n' ' ')
+	say "   built for: ${built:-none}  installed for: ${inst:-none}  loaded: $(swr_loaded)"
+	f=$(for d in /sys/bus/soundwire/devices/sdw:*:0217:0204:*; do [ -e "$d/status" ] && printf '%s ' "$(cat "$d/status")"; done)
+	say "   speaker amps: ${f:-none}  bus clashes this boot: $(journalctl -k -b 0 -q --no-pager -g 'bus clsh' 2>/dev/null | wc -l)"
 	hdr "speaker"
 	say "   bundles for: $(kernels_of "$P_SP")$(has_bundle "$P_SP" "$RUNNING" || echo " (none for the running kernel)")"
 	if [ -e "$SP_STATE/installed" ]; then

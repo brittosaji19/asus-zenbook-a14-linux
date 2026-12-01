@@ -54,6 +54,7 @@ zenbook-a14 rebuild [KERNEL] [FIX...]        # as your user, not with sudo
 | ec | fan follows the real CPU temperature; EC told about suspend | fixes/ec | no |
 | socsleep | SoC reaches deep sleep: stuck sync_state() forced, two false wake sources off; a dead USB-C xHCI is re-bound before suspend | fixes/socsleep | no |
 | fnkeys | Fn keys: brightness, keyboard backlight, touchpad toggle | fixes/fnkeys | no |
+| soundwire | speakers drop out and come back later: SoundWire clock-stop race (upstream 6c067677192f) | fixes/soundwire | yes |
 | speaker | DSP speaker protection, volume ceiling kept (stage A) | fixes/speaker | yes |
 | speaker-stage-b | ceiling lifted under calibrated protection | fixes/speaker | yes |
 | camera | front camera (CAMSS, CCI, OV02C10, DT overlay) | fixes/camera | yes |
@@ -72,6 +73,7 @@ holds:
 | pdc | `zenbook_pdc_fix.ko`, or `NOT-NEEDED` (DT still X1E compatible, or qcom-pdc.c fixed) | 7.3.6-300.fc45; 7.3.4-300.fc45 not needed |
 | poweroff | `zenbook_psci_poweroff.ko` | 7.3.4-300.fc45, 7.3.6-300.fc45 |
 | lid | `zenbook_lid_fix.ko`, or `NOT-NEEDED` once upstream has the fix | 7.3.4-300.fc45, 7.3.6-300.fc45 |
+| soundwire | `patches/`, `BASE`, `modules/soundwire-qcom.ko`, `SHA256SUMS`, `vanilla/`, or `NOT-NEEDED` | 7.3.4-300.fc45, 7.3.6-300.fc45 |
 | speaker | `patches/`, `BASE`, `modules/`, `stageB/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44, 7.3.3-200.fc44, 7.3.3-300.fc45, 7.3.4-300.fc45, 7.3.6-300.fc45 |
 | camera | `patches/`, `BASE`, `modules/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44, 7.3.6-300.fc45 |
 
@@ -82,9 +84,9 @@ Until 2026-11-22 the fixes were separate folders (`~/playground/zenbook-a14-*`, 
 `~/playground/zenbook-a14/`). Speaker and camera were git repos. Their history is replayed in this
 repo (commits prefixed `speaker:` / `camera:`).
 
-- **enable** with no FIX does pdc poweroff lid ec socsleep fnkeys, plus speaker / speaker-stage-b / camera if
-  they are already set up. It never makes a new speaker or camera choice for you.
-  - pdc, poweroff and lid are installed for every installed kernel they have a build for
+- **enable** with no FIX does pdc poweroff lid ec socsleep fnkeys soundwire, plus speaker / speaker-stage-b /
+  camera if they are already set up. It never makes a new speaker or camera choice for you.
+  - pdc, poweroff, lid and soundwire are installed for every installed kernel they have a build for
     (`fixes/<FIX>/kernels/<kernel>/`).
   - speaker and camera use their own scripts (`fixes/speaker/install/install.sh`,
     `install/stageB/stageB-enable.sh`, `fixes/camera/install/camera-enable.sh`). Those install the
@@ -94,13 +96,13 @@ repo (commits prefixed `speaker:` / `camera:`).
     using stage B.
 - **disable** with no FIX removes everything (for all kernels) and goes back to stock Fedora.
 - **rebuild** defaults to the newest installed kernel (it needs `kernel-devel` for it) and to
-  pdc poweroff lid speaker camera. ec, socsleep and fnkeys have nothing to build.
+  pdc poweroff lid soundwire speaker camera. ec, socsleep and fnkeys have nothing to build.
 
 ## After a kernel update
 ```
 sudo dnf install kernel-devel-<new>   # if dnf didn't already
 zenbook-a14 rebuild                   # builds for the newest installed kernel
-sudo zenbook-a14 enable               # pdc + poweroff + lid are now ready for the new kernel's first boot
+sudo zenbook-a14 enable               # pdc, poweroff, lid, soundwire are now ready for the new kernel's first boot
 sudo systemctl reboot
 sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera if set up (another reboot)
 ```
@@ -112,7 +114,9 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
 - **lid:** the module copies private struct layouts. `module/LAYOUT-SOURCES` holds the blob ids
   of the pinctrl files they came from. If those changed, rebuild stops and saves the diff. If
   upstream sets `wakeirq_dual_edge_errata`, the fix is marked not needed for that kernel.
-- **speaker, camera:** the patches come from `kernels/<kernel>/patches/` if that exists (ported by
+- **soundwire:** marked not needed once the kernel's `qcom.c` masks the IRQ before gating the
+  clock (upstream 6c067677192f); otherwise gated and built like speaker and camera.
+- **soundwire, speaker, camera:** the patches come from `kernels/<kernel>/patches/` if that exists (ported by
   hand, or built before), else from the newest kernel dir. Every file a patch touches must be
   byte-identical to the version the patches were written for (the `index` lines in the patches;
   base tag in `BASE`). If not, rebuild stops and writes
@@ -122,8 +126,8 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
 - When the gate passes, rebuild then:
   - builds the unpatched sources and requires the code (.text .data .init.text .exit.text) to be
     identical to Fedora's shipped modules, so a patched module can't silently drop a Fedora change;
-  - builds stage A (patches 0001-0013), stage B (0001-0014), the patched camera drivers and the
-    overlay modules;
+  - builds the patched soundwire-qcom, speaker stage A (patches 0001-0013) and stage B
+    (0001-0014), the patched camera drivers and the overlay modules;
   - only then writes `kernels/<kernel>/`: the modules, a copy of the patches + BASE they were
     built from, and `SHA256SUMS` (which the installers check). Other kernels' dirs are never
     touched. Commit the new dir once it's verified.
@@ -176,6 +180,17 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
   the firmware's latching secondary mode to pass-through, so latched GPIO interrupts never
   clear. 7.3.7 is the same. New fix `pdc`: a module that does that reset (see `fixes/pdc`).
   Loaded by hand, the storm stopped (0/s, 1.2M -> 1 incomplete reports).
+- 2026-12-01, evening: **speakers drop out, come back later.** The first sound after a pause
+  sometimes leaves both WSA884x amps UNATTACHED on the speaker SoundWire bus (`SWR bus clsh
+  detected`, parity errors). The speaker service then mutes, and once its PipeWire profile
+  restart failed and left only "Dummy Output". Three drop-outs in 7.5 h on 7.3.6. Clashes show up
+  in 12 of 14 stock 7.3.4 boots as well, so the speaker patches aren't the cause. Cause: the qcom
+  SoundWire controller gates its clock while its IRQ thread is still running (fixed upstream:
+  6c067677192f, not in 7.3.7 or Fedora yet). New fix `soundwire`: Fedora's soundwire-qcom with
+  that patch, built for 7.3.6 and 7.3.4 (vanilla == Fedora, W=1 clean, only the two runtime-PM
+  functions change). Enabled and booted 2026-12-02 01:50: `loaded: patched`, amps `Attached`.
+  One boot-time clash on the headset bus (6ad0000), none on the speaker bus so far. Still to
+  confirm: no speaker-bus clashes or UNATTACHED amps over days of use.
 
 ## Not covered
 - Installing speaker/camera for a kernel that isn't running. Their scripts check the live device
