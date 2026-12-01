@@ -12,6 +12,7 @@ zenbook-a14 rebuild [KERNEL] [FIX...]        # as your user, not with sudo
 
 | FIX | what | directory | per kernel |
 |---|---|---|---|
+| pdc | erratic keyboard on 7.3.5+: GPIO interrupt storm, PDC reset to pass-through mode | fixes/pdc | yes |
 | poweroff | Shut Down really powers off (PSCI SYSTEM_OFF module) | fixes/poweroff | yes |
 | lid | closing the lid suspends on 7.3 (lid IRQ dual-edge fix) | fixes/lid | yes |
 | ec | fan follows the real CPU temperature; EC told about suspend | fixes/ec | no |
@@ -32,6 +33,7 @@ holds:
 
 | fix | kernels/<KVER>/ | kernels so far |
 |---|---|---|
+| pdc | `zenbook_pdc_fix.ko`, or `NOT-NEEDED` (DT still X1E compatible, or qcom-pdc.c fixed) | 7.3.6-300.fc45; 7.3.4-300.fc45 not needed |
 | poweroff | `zenbook_psci_poweroff.ko` | 7.3.4-300.fc45, 7.3.6-300.fc45 |
 | lid | `zenbook_lid_fix.ko`, or `NOT-NEEDED` once upstream has the fix | 7.3.4-300.fc45, 7.3.6-300.fc45 |
 | speaker | `patches/`, `BASE`, `modules/`, `stageB/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44, 7.3.3-200.fc44, 7.3.3-300.fc45, 7.3.4-300.fc45, 7.3.6-300.fc45 |
@@ -44,9 +46,9 @@ Until 2026-11-22 the fixes were separate folders (`~/playground/zenbook-a14-*`, 
 `~/playground/zenbook-a14/`). Speaker and camera were git repos. Their history is replayed in this
 repo (commits prefixed `speaker:` / `camera:`).
 
-- **enable** with no FIX does poweroff lid ec socsleep fnkeys, plus speaker / speaker-stage-b / camera if
+- **enable** with no FIX does pdc poweroff lid ec socsleep fnkeys, plus speaker / speaker-stage-b / camera if
   they are already set up. It never makes a new speaker or camera choice for you.
-  - poweroff and lid are installed for every installed kernel they have a build for
+  - pdc, poweroff and lid are installed for every installed kernel they have a build for
     (`fixes/<FIX>/kernels/<kernel>/`).
   - speaker and camera use their own scripts (`fixes/speaker/install/install.sh`,
     `install/stageB/stageB-enable.sh`, `fixes/camera/install/camera-enable.sh`). Those install the
@@ -56,13 +58,13 @@ repo (commits prefixed `speaker:` / `camera:`).
     using stage B.
 - **disable** with no FIX removes everything (for all kernels) and goes back to stock Fedora.
 - **rebuild** defaults to the newest installed kernel (it needs `kernel-devel` for it) and to
-  poweroff lid speaker camera. ec, socsleep and fnkeys have nothing to build.
+  pdc poweroff lid speaker camera. ec, socsleep and fnkeys have nothing to build.
 
 ## After a kernel update
 ```
 sudo dnf install kernel-devel-<new>   # if dnf didn't already
 zenbook-a14 rebuild                   # builds for the newest installed kernel
-sudo zenbook-a14 enable               # poweroff + lid are now ready for the new kernel's first boot
+sudo zenbook-a14 enable               # pdc + poweroff + lid are now ready for the new kernel's first boot
 sudo systemctl reboot
 sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera if set up (another reboot)
 ```
@@ -131,6 +133,13 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
   tree's `&camcc`, which matches the old node property for property. The bundle is built (vanilla
   == Fedora, W=1 clean). Not tested on the hardware yet: run `sudo fixes/camera/install/camera-test.sh` first.
 - Each kernel dir also has its `vanilla/` reference sources, the same file set as the older bundles.
+
+- 2026-12-01, later: **erratic keyboard on 7.3.6.** The keyboard, touchpad and 0B05:4543
+  i2c-hid lines fired 400-1700 interrupts/s while idle. Stable 7.3.5+ gave Purwa's PDC its own
+  compatible (13ca1c0b7d8a) without the driver change (086eac130a94) that resets that PDC from
+  the firmware's latching secondary mode to pass-through, so latched GPIO interrupts never
+  clear. 7.3.7 is the same. New fix `pdc`: a module that does that reset (see `fixes/pdc`).
+  Loaded by hand, the storm stopped (0/s, 1.2M -> 1 incomplete reports).
 
 ## Not covered
 - Installing speaker/camera for a kernel that isn't running. Their scripts check the live device

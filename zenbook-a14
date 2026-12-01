@@ -12,6 +12,7 @@ usage: zenbook-a14 status
        zenbook-a14 rebuild [KERNEL] [FIX...]      (as your user, not with sudo)
 
 FIX              what                                                     per kernel
+pdc              GPIO IRQ storm on 7.3.5+ (erratic keyboard): PDC pass-through yes
 poweroff         Shut Down really powers off (PSCI SYSTEM_OFF module)        yes
 lid              closing the lid suspends on 7.3 (lid IRQ dual-edge fix)     yes
 ec               fan from the real CPU temperature; EC told about suspend    no
@@ -21,27 +22,29 @@ speaker          DSP speaker protection, volume ceiling kept (stage A)       yes
 speaker-stage-b  ceiling lifted under calibrated protection (stage B)        yes
 camera           front camera (CAMSS, CCI, OV02C10, DT overlay)              yes
 
-enable   With no FIX: poweroff lid ec socsleep fnkeys, plus speaker / speaker-stage-b / camera if they
-         are already set up (what you want after a kernel update). The poweroff and lid modules
-         are installed for every installed kernel they have been built for. speaker and camera
+enable   With no FIX: pdc poweroff lid ec socsleep fnkeys, plus speaker / speaker-stage-b / camera if
+         they are already set up (what you want after a kernel update). The pdc, poweroff and lid
+         modules are installed for every installed kernel they have been built for. speaker and camera
          install for the running kernel only. A first speaker install needs
          --variant ftm|test|production. speaker-stage-b takes
          --variant thermaltest-cal|production-cal80|production-cal (default thermaltest-cal).
 disable  With no FIX: everything, back to stock Fedora (reboot for speaker / camera).
 rebuild  KERNEL defaults to the newest installed kernel (it needs kernel-devel for it).
-         With no FIX: poweroff lid speaker camera. Results go to fixes/<fix>/kernels/<KERNEL>/.
+         With no FIX: pdc poweroff lid speaker camera. Results go to fixes/<fix>/kernels/<KERNEL>/.
          Source comes from the matching upstream stable tag, and its commit is checked against
          kernel.org. The patched in-tree drivers (speaker, camera) use KERNEL's own patches if
          fixes/<fix>/kernels/<KERNEL>/patches exists, else the newest kernel's, and are only
          rebuilt when every file those patches touch is unchanged from the version they were
          written for (BASE). Otherwise rebuild stops and saves the upstream diff, because the
          patches need porting first. The lid module is gated the same way on the pinctrl
-         sources it copies its struct layouts from.
+         sources it copies its struct layouts from. pdc is only built for kernels whose DT gives
+         the PDC the x1p42100 compatible while qcom-pdc.c doesn't handle it (else NOT-NEEDED).
 EOF
 }
 
 SELF=$(readlink -f "${BASH_SOURCE[0]}")
 ROOT=$(dirname "$SELF")
+P_PDC=$ROOT/fixes/pdc
 P_POWEROFF=$ROOT/fixes/poweroff
 P_LID=$ROOT/fixes/lid
 P_EC=$ROOT/fixes/ec
@@ -50,8 +53,8 @@ P_FN=$ROOT/fixes/fnkeys
 P_SP=$ROOT/fixes/speaker
 P_CAM=$ROOT/fixes/camera
 RUNNING=$(uname -r)
-ALL_FIXES=(poweroff lid ec socsleep fnkeys speaker speaker-stage-b camera)
-BUILD_FIXES=(poweroff lid speaker camera)
+ALL_FIXES=(pdc poweroff lid ec socsleep fnkeys speaker speaker-stage-b camera)
+BUILD_FIXES=(pdc poweroff lid speaker camera)
 MIRROR=https://github.com/gregkh/linux.git
 KORG=https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
 SRC_PATHS=(/drivers/pinctrl/qcom/pinctrl-msm.c /drivers/pinctrl/qcom/pinctrl-msm.h
@@ -79,6 +82,84 @@ has_bundle() { [ -f "$(kdir "$1" "$2")/SHA256SUMS" ]; }		# FIXDIR KERNEL (speake
 reload_units() { systemctl daemon-reload; }
 selinux_fix() { command -v restorecon >/dev/null && restorecon -R "$@" 2>/dev/null; true; }
 depmod_k() { [ -d "/lib/modules/$1/kernel" ] && depmod -a "$1"; true; }
+
+# ---------------------------------------------------------------------------------------
+# pdc: zenbook_pdc_fix.ko, per kernel in fixes/pdc/kernels/<kernel>/ (or a NOT-NEEDED marker)
+# ---------------------------------------------------------------------------------------
+pdc_ko() { echo "$(kdir "$P_PDC" "$1")/zenbook_pdc_fix.ko"; }
+pdc_not_needed() { [ -e "$(kdir "$P_PDC" "$1")/NOT-NEEDED" ]; }
+pdc_irq_rate() {	# the symptom: i2c-hid GPIO interrupts per second over 1 s (about 0 when idle)
+	local c a b
+	c=$(tr '\0' ' ' < /sys/firmware/devicetree/base/soc@0/interrupt-controller@b220000/compatible 2>/dev/null)
+	hid() { awk '/msmgpio.*hid-over-i2c/ {for (i = 2; i <= NF && $i ~ /^[0-9]+$/; i++) s += $i} END {print s + 0}' /proc/interrupts; }
+	a=$(hid); sleep 1; b=$(hid)
+	echo "PDC: ${c:-unknown}  i2c-hid interrupts: $((b - a))/s (hundreds or more while idle = the storm)"
+}
+
+pdc_enable() {
+	local k n=0 ko
+	for k in $(installed_kernels); do
+		if pdc_not_needed "$k"; then say "   $k: not needed"; continue; fi
+		ko=$(pdc_ko "$k"); [ -f "$ko" ] || continue
+		[ "$(vermagic "$ko")" = "$k" ] || { warn "$ko is not built for $k"; continue; }
+		install -Dm644 "$ko" "/lib/modules/$k/extra/zenbook_pdc_fix.ko" &&
+			selinux_fix "/lib/modules/$k/extra/zenbook_pdc_fix.ko" && depmod_k "$k"
+		say "   module installed for $k"; n=$((n + 1))
+	done
+	if [ "$n" -eq 0 ]; then
+		rm -f /etc/modules-load.d/zenbook-pdc-fix.conf
+		pdc_not_needed "$RUNNING" && return 0
+		warn "not built for any installed kernel: zenbook-a14 rebuild $RUNNING pdc"; return 1
+	fi
+	printf '# Zenbook A14: reset the PDC to pass-through mode on 7.3.5+ (zenbook-a14)\nzenbook_pdc_fix\n' \
+		> /etc/modules-load.d/zenbook-pdc-fix.conf
+	selinux_fix /etc/modules-load.d/zenbook-pdc-fix.conf
+	if [ -f "$(pdc_ko "$RUNNING")" ] && ! pdc_not_needed "$RUNNING" && [ ! -d /sys/module/zenbook_pdc_fix ]; then
+		modprobe zenbook_pdc_fix || { dmesg | grep zenbook_pdc_fix | tail -n 3; return 1; }
+	elif [ ! -f "$(pdc_ko "$RUNNING")" ] && ! pdc_not_needed "$RUNNING"; then
+		warn "not built for the running kernel $RUNNING (zenbook-a14 rebuild $RUNNING pdc)"
+	fi
+	dmesg | grep zenbook_pdc_fix | tail -n 1 | sed 's/^/   /'
+	true
+}
+
+pdc_disable() {
+	local f k
+	rm -f /etc/modules-load.d/zenbook-pdc-fix.conf
+	modprobe -r zenbook_pdc_fix 2>/dev/null &&
+		say "   module unloaded (the PDC stays in pass-through mode until reboot)"
+	for f in /lib/modules/*/extra/zenbook_pdc_fix.ko; do
+		[ -f "$f" ] || continue
+		k=${f#/lib/modules/}; k=${k%%/*}
+		rm -f "$f"; depmod_k "$k"; say "   removed for $k"
+	done
+	true
+}
+
+pdc_rebuild() {	# KERNEL WORKDIR SRC
+	local k=$1 w=$2 src=$3 out dts drv
+	out=$(kdir "$P_PDC" "$k")
+	# read from the cached (partial) clone: these files are not in its sparse checkout
+	dts=$(git -C "$src" show HEAD:arch/arm64/boot/dts/qcom/purwa.dtsi 2>/dev/null) &&
+		drv=$(git -C "$src" show HEAD:drivers/irqchip/qcom-pdc.c 2>/dev/null) ||
+		{ warn "could not read purwa.dtsi / qcom-pdc.c from $src"; return 1; }
+	rm -f "$out/NOT-NEEDED"
+	if ! grep -q '"qcom,x1p42100-pdc"' <<< "$dts"; then
+		mkdir -p "$out" && rm -f "$(pdc_ko "$k")" && touch "$out/NOT-NEEDED"
+		say "   $k: the PDC still uses the X1E80100 compatible, the kernel sets pass-through itself: not needed"
+		return 0
+	fi
+	if grep -q '"qcom,x1p42100-pdc"' <<< "$drv"; then
+		mkdir -p "$out" && rm -f "$(pdc_ko "$k")" && touch "$out/NOT-NEEDED"
+		say "   $k: qcom-pdc.c sets pass-through for x1p42100 itself (086eac130a94): not needed"
+		return 0
+	fi
+	mkdir -p "$w/pdc" && cp "$P_PDC"/module/{Makefile,*.c} "$w/pdc/" || return 1
+	kbuild "$k" "$w/pdc" "$w/pdc.log" || return 1
+	install -Dm644 "$w/pdc/zenbook_pdc_fix.ko" "$(pdc_ko "$k")"
+	[ "$(vermagic "$(pdc_ko "$k")")" = "$k" ] || return 1
+	say "   DT has x1p42100-pdc, qcom-pdc.c lacks its pass-through reset; built: $(pdc_ko "$k")"
+}
 
 # ---------------------------------------------------------------------------------------
 # poweroff: zenbook_psci_poweroff.ko, per kernel in fixes/poweroff/kernels/<kernel>/
@@ -588,7 +669,7 @@ fn_name() { echo "${1//-/_}"; }
 valid_fix() { local f; for f in "${ALL_FIXES[@]}"; do [ "$f" = "$1" ] && return 0; done; return 1; }
 
 default_enable_set() {
-	echo poweroff lid ec socsleep fnkeys
+	echo pdc poweroff lid ec socsleep fnkeys
 	[ -e "$SP_STATE/installed" ] && echo speaker
 	[ -e "$SP_STATE/stageB" ] && echo speaker-stage-b
 	[ -e "$CAM_CONF" ] && echo camera
@@ -635,7 +716,7 @@ cmd_rebuild() {
 	[ -d "/lib/modules/$k/kernel" ] || die "kernel $k is not installed (sudo dnf install kernel-$k)"
 	[ "${#fixes[@]}" -gt 0 ] || fixes=("${BUILD_FIXES[@]}")
 	for f in "${fixes[@]}"; do
-		case $f in poweroff|lid|speaker|camera) ;; *) die "rebuild: $f has nothing to build (only ${BUILD_FIXES[*]})" ;; esac
+		case $f in pdc|poweroff|lid|speaker|camera) ;; *) die "rebuild: $f has nothing to build (only ${BUILD_FIXES[*]})" ;; esac
 	done
 	tag=$(kver_tag "$k") || die "cannot map $k to an upstream tag"
 	say "rebuilding for $k (upstream $tag): ${fixes[*]}"
@@ -652,7 +733,7 @@ cmd_rebuild() {
 	if [ "$k" = "$RUNNING" ]; then
 		say "   next: sudo $SELF enable"
 	else
-		say "   next: sudo $SELF enable    (installs poweroff/lid for $k now; speaker/camera"
+		say "   next: sudo $SELF enable    (installs pdc/poweroff/lid for $k now; speaker/camera"
 		say "         install once $k is running: reboot into it and run enable again)"
 	fi
 	[ "${#failed[@]}" -eq 0 ]
@@ -661,6 +742,12 @@ cmd_rebuild() {
 cmd_status() {
 	local k built inst f
 	say "running $RUNNING; installed kernels: $(installed_kernels | tr '\n' ' ')"
+	hdr "pdc"
+	built=$(for k in $(kernels_of "$P_PDC"); do pdc_not_needed "$k" && printf '%s(not needed) ' "$k" || printf '%s ' "$k"; done)
+	inst=$(ls /lib/modules/*/extra/zenbook_pdc_fix.ko 2>/dev/null | cut -d/ -f4 | tr '\n' ' ')
+	say "   boot: $([ -e /etc/modules-load.d/zenbook-pdc-fix.conf ] && echo on || echo off)  loaded: $([ -d /sys/module/zenbook_pdc_fix ] && echo yes || echo no)"
+	say "   built for: ${built:-none}  installed for: ${inst:-none}"
+	pdc_irq_rate | sed 's/^/   /'
 	hdr "poweroff"
 	built=$(kernels_of "$P_POWEROFF")
 	inst=$(ls -d /lib/modules/*/updates/zenbook-poweroff 2>/dev/null | cut -d/ -f4 | tr '\n' ' ')
