@@ -1,0 +1,166 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Mon, 9 Nov 2026 23:34:58 +0530
+Subject: [PATCH 12/14] Zenbook safety interlocks: SP topology own name;
+ caps/DRE gain only with VI link + SP topology
+
+---
+ sound/soc/codecs/wsa884x.c      | 37 +++++++++++++++++++++++++++++---
+ sound/soc/qcom/qdsp6/topology.c | 15 ++++++++++++-
+ sound/soc/qcom/x1e80100.c       | 38 ++++++++++++++++++++++++++++++++-
+ 3 files changed, 85 insertions(+), 5 deletions(-)
+
+diff --git a/sound/soc/codecs/wsa884x.c b/sound/soc/codecs/wsa884x.c
+index 01c3e14..88c06bd 100644
+--- a/sound/soc/codecs/wsa884x.c
++++ b/sound/soc/codecs/wsa884x.c
+@@ -12,6 +12,7 @@
+ #include <linux/init.h>
+ #include <linux/kernel.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/mutex.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/regmap.h>
+@@ -1684,15 +1685,45 @@ static bool pa_dre_gain;
+ module_param(pa_dre_gain, bool, 0644);
+ MODULE_PARM_DESC(pa_dre_gain, "Speaker mode: DRE controlled PA gain up to G_21_DB (needs speaker protection)");
+ 
++/*
++ * Interlock for pa_dre_gain: the amplifier's V/I sense DAI must be wired in the DT
++ * (#sound-dai-cells = <1>, from the V/I overlay) and the card's topology must carry
++ * the speaker protection RX module. Otherwise keep the CSR ("PA Volume") gain.
++ */
++static bool wsa884x_sp_ready(struct snd_soc_component *component,
++			     struct wsa884x_priv *wsa884x)
++{
++	struct snd_soc_dapm_widget *w;
++	u32 cells = 0;
++
++	if (of_property_read_u32(wsa884x->dev->of_node, "#sound-dai-cells", &cells) ||
++	    cells != 1)
++		return false;
++
++	if (!component->card)
++		return false;
++
++	for_each_card_widgets(component->card, w)
++		if (w->name && strstr(w->name, "sp_rx"))
++			return true;
++
++	return false;
++}
++
+ static void wsa884x_spkr_post_pmu(struct snd_soc_component *component,
+ 				  struct wsa884x_priv *wsa884x)
+ {
+ 	unsigned int curr_limit, curr_ovrd_en;
+ 
+ 	wsa884x_set_gain_parameters(wsa884x);
+-	if (pa_dre_gain && wsa884x->dev_mode == WSA884X_SPEAKER)
+-		snd_soc_component_write(component, WSA884X_DRE_CTL_1,
+-					FIELD_PREP(WSA884X_DRE_CTL_1_CSR_GAIN_MASK, G_21_DB));
++	if (pa_dre_gain && wsa884x->dev_mode == WSA884X_SPEAKER) {
++		if (wsa884x_sp_ready(component, wsa884x))
++			snd_soc_component_write(component, WSA884X_DRE_CTL_1,
++						FIELD_PREP(WSA884X_DRE_CTL_1_CSR_GAIN_MASK, G_21_DB));
++		else
++			dev_warn_once(component->dev,
++				      "pa_dre_gain ignored: no V/I feedback DAI or speaker protection topology\n");
++	}
+ 	if (wsa884x->dev_mode == WSA884X_RECEIVER) {
+ 		snd_soc_component_write_field(component, WSA884X_DRE_CTL_0,
+ 					      WSA884X_DRE_CTL_0_PROG_DELAY_MASK, 0x3);
+diff --git a/sound/soc/qcom/qdsp6/topology.c b/sound/soc/qcom/qdsp6/topology.c
+index 05daa51..f2b7b5e 100644
+--- a/sound/soc/qcom/qdsp6/topology.c
++++ b/sound/soc/qcom/qdsp6/topology.c
+@@ -1462,8 +1462,21 @@ int audioreach_tplg_init(struct snd_soc_component *component)
+ 	if (!tplg_fw_name)
+ 		return -ENOMEM;
+ 
++	/*
++	 * Speaker protection topology under its own name, so that only this
++	 * (patched) driver ever loads it; stock kernels keep the stock topology.
++	 */
++	char *sp_fw_name __free(kfree) = kasprintf(GFP_KERNEL, "qcom/%s/%s-sp-tplg.bin",
++						   card->driver_name, card->name);
++	if (!sp_fw_name)
++		return -ENOMEM;
++
+ 	const struct firmware *fw __free(firmware) = NULL;
+-	ret = request_firmware(&fw, tplg_fw_name, dev);
++	ret = firmware_request_nowarn(&fw, sp_fw_name, dev);
++	if (!ret)
++		dev_info(dev, "using speaker protection topology %s\n", sp_fw_name);
++	else
++		ret = request_firmware(&fw, tplg_fw_name, dev);
+ 	if (ret < 0) {
+ 		dev_err(dev, "tplg firmware loading %s failed %d\n", tplg_fw_name, ret);
+ 		return ret;
+diff --git a/sound/soc/qcom/x1e80100.c b/sound/soc/qcom/x1e80100.c
+index 02a69b8..3538178 100644
+--- a/sound/soc/qcom/x1e80100.c
++++ b/sound/soc/qcom/x1e80100.c
+@@ -3,6 +3,7 @@
+ 
+ #include <dt-bindings/sound/qcom,q6afe.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/soundwire/sdw.h>
+ #include <sound/pcm.h>
+@@ -28,6 +29,41 @@ static bool speaker_protection;
+ module_param(speaker_protection, bool, 0444);
+ MODULE_PARM_DESC(speaker_protection, "Speakers are protected by the DSP: do not limit WSA volumes");
+ 
++/*
++ * Interlock: only lift the speaker volume limits when the DSP really protects the
++ * speakers, i.e. the V/I feedback link is wired in the DT and the loaded topology
++ * has the speaker protection RX module on the WSA playback path. Otherwise keep
++ * the limits (fail safe).
++ */
++static bool x1e80100_sp_ready(struct snd_soc_card *card)
++{
++	struct snd_soc_dapm_widget *w;
++	struct device_node *np;
++	bool vi_link = false, sp_rx = false;
++
++	np = of_get_child_by_name(card->dev->of_node, "wsa-vi-dai-link");
++	if (np) {
++		vi_link = of_device_is_available(np);
++		of_node_put(np);
++	}
++
++	for_each_card_widgets(card, w) {
++		if (w->name && strstr(w->name, "sp_rx")) {
++			sp_rx = true;
++			break;
++		}
++	}
++
++	if (vi_link && sp_rx)
++		dev_info(card->dev, "speaker protection active: WSA volume limits lifted\n");
++	else
++		dev_warn(card->dev, "speaker_protection set but %s%s missing: keeping WSA volume limits\n",
++			 vi_link ? "" : "[WSA VI feedback link] ",
++			 sp_rx ? "" : "[speaker protection topology]");
++
++	return vi_link && sp_rx;
++}
++
+ static int x1e80100_snd_init(struct snd_soc_pcm_runtime *rtd)
+ {
+ 	struct x1e80100_snd_data *data = snd_soc_card_get_drvdata(rtd->card);
+@@ -39,7 +75,7 @@ static int x1e80100_snd_init(struct snd_soc_pcm_runtime *rtd)
+ 	switch (cpu_dai->id) {
+ 	case WSA_CODEC_DMA_RX_0:
+ 	case WSA_CODEC_DMA_RX_1:
+-		if (speaker_protection)
++		if (speaker_protection && x1e80100_sp_ready(card))
+ 			break;
+ 		/*
+ 		 * Set limit of -3 dB on Digital Volume and 0 dB on PA Volume
+-- 
+2.56.1
+

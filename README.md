@@ -32,10 +32,10 @@ holds:
 
 | fix | kernels/<KVER>/ | kernels so far |
 |---|---|---|
-| poweroff | `zenbook_psci_poweroff.ko` | 7.3.4-300.fc45 |
-| lid | `zenbook_lid_fix.ko`, or `NOT-NEEDED` once upstream has the fix | 7.3.4-300.fc45 |
-| speaker | `patches/`, `BASE`, `modules/`, `stageB/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44, 7.3.3-200.fc44, 7.3.3-300.fc45, 7.3.4-300.fc45 |
-| camera | `patches/`, `BASE`, `modules/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44 |
+| poweroff | `zenbook_psci_poweroff.ko` | 7.3.4-300.fc45, 7.3.6-300.fc45 |
+| lid | `zenbook_lid_fix.ko`, or `NOT-NEEDED` once upstream has the fix | 7.3.4-300.fc45, 7.3.6-300.fc45 |
+| speaker | `patches/`, `BASE`, `modules/`, `stageB/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44, 7.3.3-200.fc44, 7.3.3-300.fc45, 7.3.4-300.fc45, 7.3.6-300.fc45 |
+| camera | `patches/`, `BASE`, `modules/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44, 7.3.6-300.fc45 |
 
 `BASE` is the upstream tag the series applies to. `vanilla/` holds the unpatched BASE sources of
 the patched files. The kernel-independent fixes (ec, socsleep, fnkeys) have no `kernels/`.
@@ -116,6 +116,21 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
 - New-kernel patch selection (newest kernel's patches; a hand-ported `patches/` wins; a dir with
   only patches isn't a bundle yet) tested on a copy.
 - `status` matches the old CLI except that it lists every kernel dir.
+
+## Verified 2026-12-01 (kernel 7.3.6-300.fc45, running)
+- `rebuild 7.3.6-300.fc45.aarch64`: v7.3.6 = 1a0388846 (matches kernel.org). poweroff and lid
+  built (lid: pinctrl layouts unchanged since v7.3.3, upstream still lacks the dual-edge errata).
+  Both are code-identical to their 7.3.4 builds.
+- speaker: stopped at the gate (wsa884x.c, q6apm.c), then ported. Upstream took 0001's V/I change,
+  so 0001 is dropped. 0013 was merged with upstream's new `apm_remove()`. The other 11 are
+  unchanged. The bundle is built (vanilla == Fedora, W=1 clean). The live tree passes the
+  installer's checks. Not installed or booted yet (see the speaker README).
+- camera: stopped at the gate (camss.c, camss-vfe.c), then ported: all 5 patches are unchanged
+  after the rebase. **The overlay had to change:** 7.3's base DT has its own camcc node, which
+  made the old overlay module refuse to load on every 7.3 kernel. The overlay now uses the base
+  tree's `&camcc`, which matches the old node property for property. The bundle is built (vanilla
+  == Fedora, W=1 clean). Not tested on the hardware yet: run `sudo fixes/camera/install/camera-test.sh` first.
+- Each kernel dir also has its `vanilla/` reference sources, the same file set as the older bundles.
 
 ## Not covered
 - Installing speaker/camera for a kernel that isn't running. Their scripts check the live device

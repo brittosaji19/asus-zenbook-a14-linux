@@ -1,0 +1,118 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Mon, 9 Nov 2026 23:26:23 +0530
+Subject: [PATCH 05/14] 
+ 0005-ASoC-qcom-topology-fix-module-config-blob-handling.patch
+
+Rebased onto v7.3.4. v7.3.4 has its own fix for the module config blob
+over-read, but it reads the element size as the byte count of data[]
+(header excluded). The SP topology's blob (scripts/zenbook_sp_blob.py)
+puts the whole element size, header included, in that field, the same as
+every vendor array the loop walks over. Upstream's check would reject it
+(-EINVAL) and the SP widget would fail to load. Keep the header-inclusive
+size, which audioreach_set_module_config() here matches (size - header).
+Keep upstream's zero-size walk guard and its IS_ERR() handling, which
+also clears mod->data.
+---
+ sound/soc/qcom/qdsp6/audioreach.c | 44 +++++++++++++++++++++++++------
+ sound/soc/qcom/qdsp6/topology.c   | 19 +++++++------
+ 2 files changed, 45 insertions(+), 18 deletions(-)
+
+diff --git a/sound/soc/qcom/qdsp6/audioreach.c b/sound/soc/qcom/qdsp6/audioreach.c
+index 4bc04c2..506e48a 100644
+--- a/sound/soc/qcom/qdsp6/audioreach.c
++++ b/sound/soc/qcom/qdsp6/audioreach.c
+@@ -837,18 +837,46 @@ static int audioreach_set_module_config(struct q6apm_graph *graph,
+ 					const struct audioreach_module *module,
+ 					const struct audioreach_module_config *cfg)
+ {
+-	int size = le32_to_cpu(module->data->size);
+-	void *p;
++	int size = le32_to_cpu(module->data->size) - sizeof(*module->data);
++	const u8 *data = (const u8 *)module->data->data;
++	int off = 0, rc;
+ 
+-	struct gpr_pkt *pkt __free(kfree) = audioreach_alloc_apm_cmd_pkt(size, APM_CMD_SET_CFG, 0);
+-	if (IS_ERR(pkt))
+-		return PTR_ERR(pkt);
++	if (size <= 0)
++		return -EINVAL;
+ 
+-	p = (void *)pkt + GPR_HDR_SIZE + APM_CMD_HDR_SIZE;
++	/*
++	 * The blob is a list of APM_CMD_SET_CFG parameters. Send them one by one:
++	 * calibration blobs (e.g. speaker protection) exceed a single GPR packet.
++	 */
++	while (off < size) {
++		const struct apm_module_param_data *param = (const void *)(data + off);
++		int psize;
+ 
+-	memcpy(p, module->data->data, size);
++		if (size - off < APM_MODULE_PARAM_DATA_SIZE)
++			return -EINVAL;
+ 
+-	return q6apm_send_cmd_sync(graph->apm, pkt, 0);
++		psize = APM_MODULE_PARAM_DATA_SIZE + ALIGN(param->param_size, 8);
++		if (psize > size - off)
++			return -EINVAL;
++
++		struct gpr_pkt *pkt __free(kfree) =
++			audioreach_alloc_apm_cmd_pkt(psize, APM_CMD_SET_CFG, 0);
++		if (IS_ERR(pkt))
++			return PTR_ERR(pkt);
++
++		memcpy((void *)pkt + GPR_HDR_SIZE + APM_CMD_HDR_SIZE, param, psize);
++
++		rc = q6apm_send_cmd_sync(graph->apm, pkt, 0);
++		if (rc) {
++			dev_err(graph->dev, "module %#x param %#x: set cfg failed (%d)\n",
++				module->instance_id, param->param_id, rc);
++			return rc;
++		}
++
++		off += psize;
++	}
++
++	return 0;
+ }
+ 
+ static int audioreach_mfc_set_media_format(struct q6apm_graph *graph,
+diff --git a/sound/soc/qcom/qdsp6/topology.c b/sound/soc/qcom/qdsp6/topology.c
+index 612d8f0..5f0d995 100644
+--- a/sound/soc/qcom/qdsp6/topology.c
++++ b/sound/soc/qcom/qdsp6/topology.c
+@@ -319,22 +319,21 @@ audioreach_get_module_priv_data(const struct snd_soc_tplg_private *private)
+ 
+ 		if (le32_to_cpu(mod_array->type) == SND_SOC_AR_TPLG_MODULE_CFG_TYPE) {
+ 			struct audioreach_module_priv_data *pdata;
+-			u32 nwords;
+ 
+-			/* size is the byte count of the __le32 data[] */
+-			nwords = array_size / sizeof(__le32);
+-
+-			/* the blob must lie within the private data */
+-			if (sizeof(*pdata) + (u64)array_size >
+-			    le32_to_cpu(private->size) - sz)
++			/*
++			 * size is the whole element in bytes, header included,
++			 * like every other vendor array this loop walks over
++			 * (audioreach_set_module_config() sends size - header).
++			 */
++			if (array_size < sizeof(*pdata) ||
++			    array_size > le32_to_cpu(private->size) - sz)
+ 				return ERR_PTR(-EINVAL);
+ 
+-			pdata = kzalloc_flex(*pdata, data, nwords);
++			pdata = kzalloc(array_size, GFP_KERNEL);
+ 			if (!pdata)
+ 				return ERR_PTR(-ENOMEM);
+ 
+-			memcpy(pdata, ((u8 *)private->data + sz),
+-			       struct_size(pdata, data, nwords));
++			memcpy(pdata, ((u8 *)private->data + sz), array_size);
+ 			return pdata;
+ 		}
+ 
+-- 
+2.56.1
+

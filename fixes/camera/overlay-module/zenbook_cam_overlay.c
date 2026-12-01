@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * ASUS Zenbook A14 (UX3407QA, X1P42100): add the front RGB camera (OV02C10 on CCI1/CSIPHY4)
- * to the live device tree: camera clock controller, CCI1, CAMSS, PM8010/PM8550 camera LDOs and
- * the sensor. New nodes only, so the devices are created when the overlay is applied and their
- * drivers bind afterwards. Unloading the module removes the overlay (and the devices) again.
+ * to the live device tree: CCI1, CAMSS, PM8010/PM8550 camera LDOs and the sensor. The camera
+ * clock controller comes from the base tree (7.3 and later). New nodes only, so the devices are
+ * created when the overlay is applied and their drivers bind afterwards. Unloading the module
+ * removes the overlay (and the devices) again.
  */
 #include <linux/module.h>
 #include <linux/of.h>
@@ -22,9 +23,17 @@ static int __init zenbook_cam_overlay_init(void)
 		return -ENODEV;
 	}
 
+	/* the overlay uses the camera clock controller of the 7.3+ base tree (&camcc) */
+	np = of_find_node_by_path("/soc@0/clock-controller@ade0000");
+	if (!np) {
+		pr_err("zenbook_cam_overlay: no camcc node in the device tree (needs kernel 7.3 or later)\n");
+		return -ENODEV;
+	}
+	of_node_put(np);
+
 	np = of_find_node_by_path("/soc@0/isp@acb7000");
 	if (!np)
-		np = of_find_node_by_path("/soc@0/clock-controller@ade0000");
+		np = of_find_node_by_path("/soc@0/cci@ac16000");
 	if (np) {
 		of_node_put(np);
 		pr_err("zenbook_cam_overlay: camera nodes already present in the device tree\n");

@@ -1,0 +1,33 @@
+From 59b7467ed9c0267e673dd4364db3677f28514897 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Tue, 10 Nov 2026 01:58:48 +0530
+Subject: [PATCH] i2c: qcom-cci: initialise all masters' completions (fix BUG
+ when only i2c-bus@1 is described)
+
+---
+ drivers/i2c/busses/i2c-qcom-cci.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/drivers/i2c/busses/i2c-qcom-cci.c b/drivers/i2c/busses/i2c-qcom-cci.c
+index 5d082a1..5ab7c72 100644
+--- a/drivers/i2c/busses/i2c-qcom-cci.c
++++ b/drivers/i2c/busses/i2c-qcom-cci.c
+@@ -532,6 +532,15 @@ static int cci_probe(struct platform_device *pdev)
+ 	if (!cci->data)
+ 		return -ENOENT;
+ 
++	/*
++	 * cci_reset() and the IRQ handler always use master[0]'s completion, even
++	 * when only i2c-bus@1 is described: initialise every master's completion
++	 * up front, so waiting on an undescribed master[0] cannot hit an
++	 * uninitialised wait queue (list corruption BUG with IRQs off).
++	 */
++	for (unsigned int i = 0; i < ARRAY_SIZE(cci->master); i++)
++		init_completion(&cci->master[i].irq_complete);
++
+ 	for_each_available_child_of_node_scoped(dev->of_node, child) {
+ 		struct cci_master *master;
+ 		u32 idx;
+-- 
+2.56.1
+
