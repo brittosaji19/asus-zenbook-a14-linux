@@ -17,15 +17,16 @@ poweroff         PSCI SYSTEM_OFF at power-off (alone did NOT stop restarts)  yes
 lid              closing the lid suspends on 7.3 (lid IRQ dual-edge fix)     yes
 ec               fan from the real CPU temp; EC told about suspend/power-off no
 socsleep         deep sleep (stuck sync_state, false wakes, dead USB xHCI)   no
+cpufreq          CPU frequency scaling (Fedora never loads scmi-cpufreq)     no
 fnkeys           Fn keys: screen brightness, keyboard backlight, touchpad    no
 soundwire        SoundWire clock-stop IRQ race (upstream fix; drop-outs remain) yes
 speaker          DSP speaker protection, volume ceiling kept (stage A)       yes
 speaker-stage-b  ceiling lifted under calibrated protection (stage B)        yes
 camera           front camera (CAMSS, CCI, OV02C10, DT overlay)              yes
 
-enable   With no FIX: pdc poweroff lid ec socsleep fnkeys soundwire, plus speaker / speaker-stage-b /
-         camera if they are already set up (what you want after a kernel update). The pdc, poweroff,
-         lid and soundwire modules are installed for every installed kernel they have been built for. speaker and camera
+enable   With no FIX: pdc poweroff lid ec socsleep cpufreq fnkeys soundwire, plus speaker /
+         speaker-stage-b / camera if they are already set up (what you want after a kernel update).
+         The pdc, poweroff, lid and soundwire modules are installed for every installed kernel they have been built for. speaker and camera
          install for the running kernel only. A first speaker install needs
          --variant ftm|test|production. speaker-stage-b takes
          --variant thermaltest-cal|production-cal80|production-cal (default thermaltest-cal).
@@ -56,7 +57,7 @@ P_SWR=$ROOT/fixes/soundwire
 P_SP=$ROOT/fixes/speaker
 P_CAM=$ROOT/fixes/camera
 RUNNING=$(uname -r)
-ALL_FIXES=(pdc poweroff lid ec socsleep fnkeys soundwire speaker speaker-stage-b camera)
+ALL_FIXES=(pdc poweroff lid ec socsleep cpufreq fnkeys soundwire speaker speaker-stage-b camera)
 BUILD_FIXES=(pdc poweroff lid soundwire speaker camera)
 MIRROR=https://github.com/gregkh/linux.git
 KORG=https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
@@ -67,6 +68,7 @@ SRC_PATHS=(/drivers/pinctrl/qcom/pinctrl-msm.c /drivers/pinctrl/qcom/pinctrl-msm
 	/drivers/soundwire/qcom.c /drivers/soundwire/bus.h)
 SP_STATE=/var/lib/zenbook-sp
 CAM_CONF=/etc/modules-load.d/zenbook-cam.conf
+CPUFREQ_CONF=/etc/modules-load.d/zenbook-cpufreq.conf
 VARIANT=
 REBOOT=()
 
@@ -355,6 +357,47 @@ socsleep_disable() {
 	echo enabled > /sys/devices/platform/gpio-keys/power/wakeup 2>/dev/null
 	say "   removed, USB and lid wakeup back on (sync_state forced this boot stays until reboot)"
 	REBOOT+=(socsleep)
+}
+
+# ---------------------------------------------------------------------------------------
+# cpufreq: load scmi-cpufreq at boot (kernel independent). Fedora builds it as a module, and
+# nothing loads it: modpost makes no alias for an scmi device table, and the "cpufreq" SCMI
+# device only exists once the driver has registered. Without it the CPUs never change speed.
+# ---------------------------------------------------------------------------------------
+cpufreq_policies() { ls -d /sys/devices/system/cpu/cpufreq/policy* 2>/dev/null | wc -l; }
+
+cpufreq_summary() {
+	local p out=""
+	for p in /sys/devices/system/cpu/cpufreq/policy*; do
+		[ -d "$p" ] || continue
+		out+="$(basename "$p") (cpu $(cat "$p/related_cpus" | tr ' ' ',')): $(($(cat "$p/scaling_min_freq") / 1000))-$(($(cat "$p/scaling_max_freq") / 1000)) MHz"
+		out+=" $(cat "$p/scaling_governor"), now $(($(cat "$p/scaling_cur_freq") / 1000)) MHz; "
+	done
+	out=${out%; }
+	echo "${out:-no cpufreq policy: the CPUs run at whatever speed the firmware left them}"
+}
+
+cpufreq_enable() {
+	modinfo scmi-cpufreq >/dev/null 2>&1 || { warn "this kernel has no scmi-cpufreq"; return 1; }
+	printf '# Zenbook A14: CPU frequency scaling; nothing else loads scmi-cpufreq (zenbook-a14)\nscmi-cpufreq\n' \
+		> "$CPUFREQ_CONF" || return 1
+	selinux_fix "$CPUFREQ_CONF"
+	[ "$(cpufreq_policies)" -gt 0 ] || modprobe scmi-cpufreq ||
+		{ rm -f "$CPUFREQ_CONF"; warn "modprobe scmi-cpufreq failed"; return 1; }
+	if [ "$(cpufreq_policies)" -eq 0 ]; then
+		rm -f "$CPUFREQ_CONF"
+		warn "scmi-cpufreq loaded but no cpufreq policy appeared (dmesg | grep -i scmi)"; return 1
+	fi
+	say "   loaded at boot ($CPUFREQ_CONF); $(cpufreq_summary)"
+}
+
+cpufreq_disable() {
+	if [ -e "$CPUFREQ_CONF" ]; then
+		rm -f "$CPUFREQ_CONF"
+		say "   removed (scmi-cpufreq stays loaded until reboot)"; REBOOT+=(cpufreq)
+	else
+		say "   not enabled"
+	fi
 }
 
 # ---------------------------------------------------------------------------------------
@@ -790,7 +833,7 @@ fn_name() { echo "${1//-/_}"; }
 valid_fix() { local f; for f in "${ALL_FIXES[@]}"; do [ "$f" = "$1" ] && return 0; done; return 1; }
 
 default_enable_set() {
-	echo pdc poweroff lid ec socsleep fnkeys soundwire
+	echo pdc poweroff lid ec socsleep cpufreq fnkeys soundwire
 	[ -e "$SP_STATE/installed" ] && echo speaker
 	[ -e "$SP_STATE/stageB" ] && echo speaker-stage-b
 	[ -e "$CAM_CONF" ] && echo camera
@@ -889,6 +932,9 @@ cmd_status() {
 	[ -f /usr/local/sbin/zenbook-a14-socsleep ] && ! cmp -s /usr/local/sbin/zenbook-a14-socsleep "$P_SOC/zenbook-a14-socsleep" &&
 		say "   installed copy differs from $P_SOC (sudo zenbook-a14 enable socsleep)"
 	python3 -I "$P_SOC/zenbook-a14-socsleep" status 2>/dev/null
+	hdr "cpufreq"
+	say "   boot: $([ -e "$CPUFREQ_CONF" ] && echo on || echo off)  scmi-cpufreq loaded: $([ -d /sys/module/scmi_cpufreq ] && echo yes || echo no)"
+	say "   $(cpufreq_summary)"
 	hdr "fnkeys"
 	say "   service: $(systemctl is-active asus-fnkeys.service 2>/dev/null)  keyboard backlight level: $(cat /var/lib/asus-fnkeys/kbd-level 2>/dev/null || echo -)"
 	[ -f /usr/local/sbin/asus-fnkeys ] && ! cmp -s /usr/local/sbin/asus-fnkeys "$P_FN/asus-fnkeys" &&

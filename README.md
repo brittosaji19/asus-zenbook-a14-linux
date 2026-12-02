@@ -24,6 +24,8 @@
 >   `fixes/speaker/README.md`).
 > - **It forces power-management state** (`socsleep`): it forces `sync_state()`, turns off wakeup
 >   sources and unbinds USB controllers around suspend.
+> - **It turns on CPU frequency scaling** (`cpufreq`): Fedora ships the driver but never loads it,
+>   so without the fix the CPUs never change speed.
 > - **Some bundles are built but not yet tested on the hardware.** Speaker and camera on 7.3.6
 >   are among them; see the "Verified" notes below.
 >
@@ -53,6 +55,7 @@ zenbook-a14 rebuild [KERNEL] [FIX...]        # as your user, not with sudo
 | lid | closing the lid suspends on 7.3 (lid IRQ dual-edge fix) | fixes/lid | yes |
 | ec | fan follows the real CPU temperature; EC told about suspend, and (2026-12-02, untested) about power-off | fixes/ec | no |
 | socsleep | SoC reaches deep sleep: stuck sync_state() forced, two false wake sources off; a dead USB-C xHCI is re-bound before suspend | fixes/socsleep | no |
+| cpufreq | CPU frequency scaling: Fedora never loads scmi-cpufreq, so the CPUs never change speed; loaded at boot | fixes/cpufreq | no |
 | fnkeys | Fn keys: brightness, keyboard backlight, touchpad toggle | fixes/fnkeys | no |
 | soundwire | upstream fix for a SoundWire clock-stop IRQ race (6c067677192f); the speaker drop-outs it targeted are NOT fixed yet | fixes/soundwire | yes |
 | speaker | DSP speaker protection, volume ceiling kept (stage A) | fixes/speaker | yes |
@@ -78,13 +81,13 @@ holds:
 | camera | `patches/`, `BASE`, `modules/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44, 7.3.6-300.fc45 |
 
 `BASE` is the upstream tag the series applies to. `vanilla/` holds the unpatched BASE sources of
-the patched files. The kernel-independent fixes (ec, socsleep, fnkeys) have no `kernels/`.
+the patched files. The kernel-independent fixes (ec, socsleep, cpufreq, fnkeys) have no `kernels/`.
 
 Until 2026-11-22 the fixes were separate folders (`~/playground/zenbook-a14-*`, the CLI in
 `~/playground/zenbook-a14/`). Speaker and camera were git repos. Their history is replayed in this
 repo (commits prefixed `speaker:` / `camera:`).
 
-- **enable** with no FIX does pdc poweroff lid ec socsleep fnkeys soundwire, plus speaker / speaker-stage-b /
+- **enable** with no FIX does pdc poweroff lid ec socsleep cpufreq fnkeys soundwire, plus speaker / speaker-stage-b /
   camera if they are already set up. It never makes a new speaker or camera choice for you.
   - pdc, poweroff, lid and soundwire are installed for every installed kernel they have a build for
     (`fixes/<FIX>/kernels/<kernel>/`).
@@ -96,7 +99,7 @@ repo (commits prefixed `speaker:` / `camera:`).
     using stage B.
 - **disable** with no FIX removes everything (for all kernels) and goes back to stock Fedora.
 - **rebuild** defaults to the newest installed kernel (it needs `kernel-devel` for it) and to
-  pdc poweroff lid soundwire speaker camera. ec, socsleep and fnkeys have nothing to build.
+  pdc poweroff lid soundwire speaker camera. ec, socsleep, cpufreq and fnkeys have nothing to build.
 
 ## After a kernel update
 ```
@@ -216,6 +219,12 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
 - 2026-12-02: **Fn+F4 keyboard backlight did nothing** after the power cycles. `asus-fnkeys` never
   sent `5a d0 8f 01`, which the EC sleep hook sends before each level. It does now (`fixes/fnkeys`).
   Verified: the light works, also on a cold boot after a power-off.
+- 2026-12-02: **Deep sleep re-checked on 7.3.6:** three lid-close suspends this boot (41, 460,
+  248 s) all reached aosd 90 % / cxsd 91-92 % / ddr 93 % and woke on the lid. Sleep draw ~0.23 W
+  (± 0.15 W, from a 4-min sleep; 7.3.4 measured 0.21 W over 2.4 h). Awake idle was 5.8-6.0 W:
+  **there was no cpufreq at all**, because nothing loads `scmi-cpufreq` (`fixes/cpufreq`).
+  Loading it brought idle to ~4.9-5.2 W. Also found: reading the battery gauge more often than
+  every ~1.5 s freezes it (battmgr firmware), which can corrupt the EC hook's "W average" line.
 
 ## Not covered
 - Installing speaker/camera for a kernel that isn't running. Their scripts check the live device
