@@ -32,7 +32,11 @@ that "just rebooted" was probably the same thing.
 | stock, charger out | ? |
 | PSCI direct (this module loaded), 2026-12-02, 4 power-offs | **restarts every time**: next kernel 18-21 s after `poweroff.target`, as fast as a reboot (no button press) |
 | PSCI direct, charger out | probably restarts too (charger unplugged right after the last one; its state at the time isn't logged) |
-| EC told about S5 first (`../ec`, `zenbook-a14-ec-power.service`) | ? |
+| PSCI + EC told about S5 (`../ec`), 02:32 | restarted (charger state not logged; most likely in) |
+| PSCI + EC told about S5, **charger unplugged**, 12:34 | **stayed off** (next boot 30 s later, from the power button) |
+| PSCI + EC S5, charger plugged in | ? (expected: restarts, if the charger is the trigger) |
+| charger unplugged, without the PSCI module | ? |
+| charger unplugged, without the EC power unit | ? |
 
 **2026-12-02: this module is not enough.** With it loaded the laptop still came back on after
 every Shut Down. The new lead is the EC. Windows calls `\_SB.FECI._DSM` fn 0x15 with 0 before
@@ -41,6 +45,15 @@ That is now `zenbook-a14-ec-power.service` in `../ec` (README there). Test it fi
 module still enabled. If the laptop then stays off, test once more with
 `sudo ../../zenbook-a14 disable poweroff`, to see whether the stock UEFI path works too and this
 module can go.
+
+**2026-12-02 12:34: it stayed off, on battery.** Same software as the 02:32 restart (PSCI module,
+EC told about S5), but with the charger unplugged. So the charger is most likely what turns the
+laptop back on. It's open whether either the module or the EC notice is needed at all; the three
+open rows above answer that, one Shut Down each. The PMIC's power-on reason would settle it
+directly, but on this Gen3 PMIC it isn't at the Gen2 offsets. `install/pon-dump.sh --save`
+compared the whole PON_PBS and PON_HLOS blocks before and after the clean power-off. Only
+0x812 (af->a7), 0x815 and 0x816 (97->b7) changed: interrupt polarity/enable configuration, not
+reasons.
 
 If the screen goes dark but the laptop never turns off, hold the power button 10 s
 (the filesystems are already unmounted by then).

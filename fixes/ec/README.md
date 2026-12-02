@@ -109,6 +109,13 @@ then `journalctl -b -1 -t zenbook-a14-ec | tail -3` should show `EC ecfunc=0` /
 `EC powerstate=5 ... ok`. Try with the charger plugged in and unplugged. If it stays off, repeat
 once with `sudo zenbook-a14 disable poweroff`, to see whether the PSCI module is still needed.
 
+Results (2026-12-02): both test shutdowns sent the S5 pair (`ecfunc=0`, `powerstate=5`, ok).
+02:32 restarted (charger most likely in). 12:34 **stayed off** with the charger unplugged. So
+the charger looks like the trigger, and this notice alone doesn't stop a restart. Whether it's
+needed for the on-battery case is open: a Shut Down on battery with this unit disabled
+(`systemctl disable --now zenbook-a14-ec-power.service`) would tell. The unit stays for now,
+since it only sends what Windows sends. See `../poweroff`.
+
 ## Steps
 1. ~~`sudo install/ec-test.sh`~~ done 2026-11-19 (log: `install/ec-test.log`)
 2. ~~`sudo install/fan-test.sh`~~ done 22:00: the real temperature (≈40 °C) stops the fan

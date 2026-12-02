@@ -207,7 +207,12 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
   `\_SB.FECI._DSM` fn 0x15 before S4/S5, and the OS-up pair at boot. New
   `zenbook-a14-ec-power.service` in `ec` sends the same: OS-up at boot, S5 only while powering off
   (not on reboots). Checked offline (dry run, job detection). Installed 2026-12-02 02:30: the EC
-  accepted the OS-up pair (both ECCW ok). The power-off itself is not tested yet (`fixes/ec`).
+  accepted the OS-up pair (both ECCW ok). At 02:32 it still restarted. **At 12:34, with the
+  charger unplugged, Shut Down stayed off** (PSCI module + EC S5 notice). So the charger is the
+  likely trigger. Open: does it restart with the charger plugged in, and are the PSCI module and
+  the EC notice needed on battery (`fixes/poweroff`, one Shut Down each).
+  `fixes/poweroff/install/pon-dump.sh` (read-only) showed that this Gen3 PMIC doesn't keep its
+  PS_HOLD reset type or power-on reasons at the Gen2 offsets.
 - 2026-12-02: **Fn+F4 keyboard backlight did nothing** after the power cycles. `asus-fnkeys` never
   sent `5a d0 8f 01`, which the EC sleep hook sends before each level. It does now (`fixes/fnkeys`).
   Not checked on the hardware yet.
