@@ -215,7 +215,7 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
   PS_HOLD reset type or power-on reasons at the Gen2 offsets.
 - 2026-12-02: **Fn+F4 keyboard backlight did nothing** after the power cycles. `asus-fnkeys` never
   sent `5a d0 8f 01`, which the EC sleep hook sends before each level. It does now (`fixes/fnkeys`).
-  Not checked on the hardware yet.
+  Verified: the light works, also on a cold boot after a power-off.
 
 ## Not covered
 - Installing speaker/camera for a kernel that isn't running. Their scripts check the live device

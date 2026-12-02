@@ -14,10 +14,10 @@ level went 0 → 1 → 3) and sent `5a "ASUS Tech.Inc."` + `5a ba c5 c4 <level>`
 change. The EC sleep hook's sequence, the one measured to work (`../ec`), is `5a d0 8f 01` +
 `5a ba c5 c4 <level>`. This daemon never sent `5a d0 8f 01`; only the post-suspend hook did. So
 after a full power-off the keyboard apparently ignored the level until the first suspend. The
-daemon now sends `5a d0 8f 01` before every level. Not yet checked on the hardware: after
-`sudo zenbook-a14 enable fnkeys` the light should come on at the saved level right away, and
-Fn+F4 should cycle it, also after a cold boot. The keyboard is found by HID id, so its hidraw
-number changing between boots (hidraw1/hidraw2) doesn't matter.
+daemon now sends `5a d0 8f 01` before every level. **Verified 2026-12-02:** the keyboard light
+works, including on a cold boot (12:35, after a power-off that stayed off), with no suspend
+before it. The keyboard is found by HID id, so its hidraw number changing between boots doesn't
+matter (hidraw2 at 02:30, hidraw1 at 12:35).
 
 Install / remove: `sudo ../../zenbook-a14 enable fnkeys` / `disable fnkeys`.
 Copied on 2026-11-19 from `~/.local/share/asus-fnkeys/`, which is now superseded. Its version
