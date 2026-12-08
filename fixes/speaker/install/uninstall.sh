@@ -20,6 +20,27 @@ if [ -s "$PROFILE_OFF" ] && read -r ruser ruid rcard rprof < "$PROFILE_OFF"; the
 	fi
 	rm -f "$PROFILE_OFF"
 fi
+# a fail-safe mute the service left in place (WSA digital volume 0 = -84 dB, see mute in
+# spkr-vi-feedback.sh): alsa-state would restore the 0 at every boot, silent speakers for good
+# (2026-12-02 to 12-08). Put the volume back now if the stock ceiling (max 81) is loaded; stage
+# B's machine driver (max 84, lifted ceiling) stays loaded until the reboot, so then only say how.
+VOLUME=/var/lib/spkr-vi-feedback/volume
+CARD=hw:X1E80100ASUSZen
+if [ -s "$VOLUME" ]; then
+	vol=$(cat "$VOLUME")
+	max=$(amixer -D "$CARD" cget name='WSA WSA_RX0 Digital Volume' 2>/dev/null | sed -n 's/.*,max=\([0-9]*\),.*/\1/p')
+	if [ -n "$max" ] && [ "$max" -le 81 ] &&
+		amixer -q -D "$CARD" cset name='WSA WSA_RX0 Digital Volume' "$vol" &&
+		amixer -q -D "$CARD" cset name='WSA WSA_RX1 Digital Volume' "$vol"; then
+		rm -f "$VOLUME"
+		echo "speakers unmuted (the service's fail-safe mute was still on; digital volume $vol)"
+	else
+		echo "NOTE: the speakers are still muted by the service's fail-safe. After the reboot, run:"
+		echo "  amixer -D $CARD cset name='WSA WSA_RX0 Digital Volume' $vol"
+		echo "  amixer -D $CARD cset name='WSA WSA_RX1 Digital Volume' $vol"
+		echo "  sudo rm $VOLUME"
+	fi
+fi
 rm -f /etc/systemd/system/spkr-vi-feedback.service /usr/local/lib/spkr-vi-feedback.sh
 systemctl daemon-reload
 rm -f /etc/modprobe.d/zenbook-sp.conf /etc/modprobe.d/zenbook-sp-overlay.conf

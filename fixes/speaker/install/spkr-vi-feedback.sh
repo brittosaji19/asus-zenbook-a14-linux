@@ -22,18 +22,37 @@ for c in /proc/asound/card[0-9]*; do
 done
 [ -n "$card" ] || { echo "card $CARD_ID not found"; exit 1; }
 
+state=/var/lib/spkr-vi-feedback
+VOLS="WSA WSA_RX0 Digital Volume|WSA WSA_RX1 Digital Volume"
+
+# A mute (see mute) that an earlier run left in place: the machine shut down or the service
+# stopped while muted. alsa-state saves the 0 and restores it at every boot, so the speakers
+# stay silent. Only called where the kernel's volume ceiling is in place (no protection runs).
+unmute_stale() {
+	[ -s "$state/volume" ] || return 0
+	vol=$(cat "$state/volume")
+	echo "$VOLS" | tr '|' '\n' | while read -r v; do
+		amixer -q -D "hw:$card" cset name="$v" "$vol" || echo "failed to set $v"
+	done
+	rm -f "$state/volume"
+	echo "speakers unmuted: a fail-safe mute was left from an earlier run (digital volume $vol)"
+}
+
 # Only act with the patched modules and the speaker protection topology loaded. On a stock
 # kernel (e.g. after a kernel update) there is nothing to do: exit cleanly, never mute.
 if [ ! -e /sys/module/snd_soc_x1e80100/parameters/speaker_protection ]; then
 	echo "stock audio modules (no speaker_protection parameter): nothing to do"
+	unmute_stale
 	exit 0
 fi
 if [ ! -d /sys/firmware/devicetree/base/sound/wsa-vi-dai-link ]; then
 	echo "no WSA VI feedback link in the device tree (stock DTB?): nothing to do"
+	unmute_stale
 	exit 0
 fi
 if ! amixer -D "hw:$card" cget name="MultiMedia5 Mixer WSA_CODEC_DMA_TX_0" >/dev/null 2>&1; then
 	echo "speaker protection topology not loaded (no MultiMedia5 V/I path): nothing to do"
+	unmute_stale
 	exit 0
 fi
 
@@ -63,7 +82,6 @@ rpid=""
 key=""
 probe=/run/spkr-vi-probe.raw
 fifo=/run/spkr-vi.fifo
-state=/var/lib/spkr-vi-feedback
 retries=0
 tick=0
 rtry=0
@@ -78,7 +96,7 @@ vi_ok() {
 
 # Fail-safe: without feedback the protection cannot see the coil temperature and excursion, so
 # mute the speakers (WSA digital volume, not used by UCM / PipeWire) until V/I data comes back.
-VOLS="WSA WSA_RX0 Digital Volume|WSA WSA_RX1 Digital Volume"
+# The saved volume in $state/volume outlives a reboot; unmute_stale and uninstall.sh restore it.
 mute() {
 	[ -e "$state/volume" ] && return
 	mkdir -p "$state"

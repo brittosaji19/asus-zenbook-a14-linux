@@ -954,6 +954,21 @@ cmd_status() {
 	else
 		say "   not installed (stock audio, volume ceiling in place)"
 	fi
+	# spkr-vi-feedback's fail-safe mute sets these to 0 (-84 dB); alsa-state keeps a mute left in
+	# place across reboots (silent speakers 2026-12-02 to 12-08)
+	f=$(for c in 0 1; do amixer -D hw:X1E80100ASUSZen cget name="WSA WSA_RX$c Digital Volume" 2>/dev/null |
+		sed -n 's/.*: values=//p'; done | tr '\n' ' ')
+	say "   WSA digital volume (L R): ${f:-unknown}"
+	case " $f" in *" 0 "*)
+		if [ "$(systemctl is-active spkr-vi-feedback.service 2>/dev/null)" = active ] &&
+			[ -d /sys/firmware/devicetree/base/sound/wsa-vi-dai-link ]; then
+			say "   muted by spkr-vi-feedback's fail-safe (no V/I feedback): see its journal"
+		else
+			say "   WARNING: speakers at -84 dB and no protection running: a leftover fail-safe mute. Fix:"
+			say "     amixer -D hw:X1E80100ASUSZen cset name='WSA WSA_RX0 Digital Volume' 81 (same for WSA_RX1)"
+			say "     sudo rm -f /var/lib/spkr-vi-feedback/volume"
+		fi ;;
+	esac
 	hdr "camera"
 	say "   bundles for: $(kernels_of "$P_CAM")$(has_bundle "$P_CAM" "$RUNNING" || echo " (none for the running kernel)")"
 	say "   boot: $([ -e "$CAM_CONF" ] && echo on || echo off)  overlay loaded: $([ -d /sys/module/zenbook_cam_overlay ] && echo yes || echo no)"

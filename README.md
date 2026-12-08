@@ -234,6 +234,16 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
   is 1188 MHz, KWin's CVT-RB custom mode 1097 MHz. A custom mode with the monitor's own 4K@60
   blanking at 1066.56 MHz passes both. Verified at 4K@120: picture, OSD 120 Hz, HBR3 x 4, bpp 24
   (`fixes/display`).
+- 2026-12-08: **no sound from the speakers since 2026-12-02.** The sink played without errors,
+  amps `Attached`, no bus clashes, but `WSA WSA_RX0/RX1 Digital Volume` were 0 (-84 dB). It was
+  spkr-vi-feedback's fail-safe mute from the 02:03 drop-out above: the reboot came before it
+  could unmute, and speaker protection was uninstalled afterwards, so nothing unmuted again. Its
+  saved volume (81) stayed in `/var/lib/spkr-vi-feedback/volume`, and alsa-state restored the 0
+  at every boot. Fixed by hand (both set to 81, the stock ceiling). Now the service puts a mute
+  left from an earlier run back when it exits with no protection to run (stock modules after a
+  kernel update, no V/I link, no SP topology: the kernel's ceiling is in place). `uninstall.sh`
+  does the same if the stock ceiling is loaded, otherwise it prints the commands for after the
+  reboot. `status` shows the WSA digital volume and warns about a mute with no protection running.
 
 ## Not covered
 - Installing speaker/camera for a kernel that isn't running. Their scripts check the live device
