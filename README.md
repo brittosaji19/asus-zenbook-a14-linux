@@ -62,6 +62,9 @@ zenbook-a14 rebuild [KERNEL] [FIX...]        # as your user, not with sudo
 | speaker-stage-b | ceiling lifted under calibrated protection | fixes/speaker | yes |
 | camera | front camera (CAMSS, CCI, OV02C10, DT overlay) | fixes/camera | yes |
 
+Not in the CLI: `fixes/display` (4K@120 on an external monitor) is a per-user KWin custom mode,
+set up with `fixes/display/kwin-modeline.py` (no root, no kernel change).
+
 ## Layout
 ```
 zenbook-a14                  the CLI
@@ -225,6 +228,12 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
   **there was no cpufreq at all**, because nothing loads `scmi-cpufreq` (`fixes/cpufreq`).
   Loading it brought idle to ~4.9-5.2 W. Also found: reading the battery gauge more often than
   every ~1.5 s freezes it (battmgr firmware), which can corrupt the EC hook's "W average" line.
+- 2026-12-08: **external 4K monitor capped at 60 Hz** (AORUS FO32U2P on USB-C; 120 Hz on
+  Windows). msm drops the EDID's 4K@100+ modes: the DPU needs pixel clock x 1.05 / 2 <= 575 MHz
+  (the MDP clock's top OPP) and the DP link HBR3 x 4 fits <= 1080 MHz at 8 bpc. The EDID's 4K@120
+  is 1188 MHz, KWin's CVT-RB custom mode 1097 MHz. A custom mode with the monitor's own 4K@60
+  blanking at 1066.56 MHz passes both. Verified at 4K@120: picture, OSD 120 Hz, HBR3 x 4, bpp 24
+  (`fixes/display`).
 
 ## Not covered
 - Installing speaker/camera for a kernel that isn't running. Their scripts check the live device
