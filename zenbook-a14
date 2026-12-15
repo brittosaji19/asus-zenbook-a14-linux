@@ -27,9 +27,11 @@ camera           front camera (CAMSS, CCI, OV02C10, DT overlay)              yes
 enable   With no FIX: pdc poweroff lid ec socsleep cpufreq fnkeys soundwire, plus speaker /
          speaker-stage-b / camera if they are already set up (what you want after a kernel update).
          The pdc, poweroff, lid and soundwire modules are installed for every installed kernel they have been built for. speaker and camera
-         install for the running kernel only. A first speaker install needs
-         --variant ftm|test|production. speaker-stage-b takes
-         --variant thermaltest-cal|production-cal80|production-cal (default thermaltest-cal).
+         install for the running kernel only. A first speaker install needs a --variant:
+         ftm|test|production installs stage A only; thermaltest-cal|production-cal80|production-cal
+         installs stage A and then stage B with that topology, in one command and one reboot
+         (sudo zenbook-a14 enable speaker --variant production-cal80). speaker-stage-b alone adds
+         or switches stage B on an existing stage A (default thermaltest-cal).
 disable  With no FIX: everything, back to stock Fedora (reboot for speaker / camera).
 rebuild  KERNEL defaults to the newest installed kernel (it needs kernel-devel for it).
          With no FIX: pdc poweroff lid soundwire speaker camera. Results go to fixes/<fix>/kernels/<KERNEL>/.
@@ -70,6 +72,7 @@ SP_STATE=/var/lib/zenbook-sp
 CAM_CONF=/etc/modules-load.d/zenbook-cam.conf
 CPUFREQ_CONF=/etc/modules-load.d/zenbook-cpufreq.conf
 VARIANT=
+SP_B_DONE=	# speaker_enable already did stage B (--variant <stage B variant>)
 REBOOT=()
 
 say()  { printf '%s\n' "$*"; }
@@ -482,25 +485,56 @@ soundwire_disable() {
 # speaker / speaker-stage-b: fixes/speaker/install/{install.sh,stageB/*.sh,uninstall.sh}, with
 # the patched modules for each kernel in fixes/speaker/kernels/<kernel>/
 # ---------------------------------------------------------------------------------------
+sp_modules_here() { [ -d "/lib/modules/$RUNNING/updates/zenbook-sp" ]; }
+sp_stage_b_ko() { echo "$(kdir "$P_SP" "$RUNNING")/stageB/snd-soc-x1e80100.ko"; }
+sp_b_variant() { case $1 in thermaltest-cal|production-cal80|production-cal) return 0 ;; esac; return 1; }
+
+# --variant ftm|test|production: stage A only (ceiling kept). --variant thermaltest-cal|
+# production-cal80|production-cal: stage A if it isn't there yet, then stage B with that
+# variant, so one command and one reboot set up the whole thing.
 speaker_enable() {
+	local b=""
+	sp_b_variant "$VARIANT" && b=$VARIANT
 	has_bundle "$P_SP" "$RUNNING" ||
 		{ warn "no bundle for $RUNNING (have: $(kernels_of "$P_SP")): zenbook-a14 rebuild $RUNNING speaker"; return 1; }
+	[ -z "$b" ] || [ -f "$(sp_stage_b_ko)" ] ||	# before stage A, so it isn't left half done
+		{ warn "no stage B bundle for $RUNNING: zenbook-a14 rebuild $RUNNING speaker"; return 1; }
 	if [ -e "$SP_STATE/installed" ]; then
-		if [ -d "/lib/modules/$RUNNING/updates/zenbook-sp" ]; then
+		if ! sp_modules_here; then
+			# installed for another kernel: add this one (with its stage B driver if B is on)
+			sh "$P_SP/install/install.sh" || return 1
+			REBOOT+=(speaker)
+		elif [ -z "$b" ]; then
 			say "   already enabled for $RUNNING (variant $(cat "$SP_STATE/variant" 2>/dev/null))"; return 0
 		fi
-		sh "$P_SP/install/install.sh" || return 1
 	else
 		case $VARIANT in
 		ftm|test|production) sh "$P_SP/install/install.sh" "$VARIANT" || return 1 ;;
-		*) warn "first install: choose --variant ftm|test|production (see $P_SP/README.md)"; return 1 ;;
+		thermaltest-cal|production-cal80|production-cal)
+			# stage B replaces the topology right away; stage A's only matters if stage B
+			# fails, and production (protection, ceiling kept) is the safe one to be left with
+			say "   stage A (volume ceiling kept), then stage B ($b)"
+			sh "$P_SP/install/install.sh" production || return 1 ;;
+		*) warn "first install: --variant ftm|test|production (stage A), or"
+		   warn "thermaltest-cal|production-cal80|production-cal (stage A + B); see $P_SP/README.md"
+		   return 1 ;;
 		esac
+		REBOOT+=(speaker)
 	fi
-	REBOOT+=(speaker)
+	[ -n "$b" ] || return 0
+	SP_B_DONE=1
+	if [ -e "$SP_STATE/stageB" ] && [ "$(cat "$SP_STATE/variant" 2>/dev/null)" = "$b" ] &&
+		cmp -s "$(sp_stage_b_ko)" "/lib/modules/$RUNNING/updates/zenbook-sp/snd-soc-x1e80100.ko"; then
+		say "   stage B already enabled ($b)"; return 0
+	fi
+	sh "$P_SP/install/stageB/stageB-enable.sh" "$b" ||
+		{ warn "stage B failed: stage A is installed and the volume ceiling stays"; return 1; }
+	REBOOT+=(speaker-stage-b)
 }
 
 speaker_stage_b_enable() {
-	[ -e "$SP_STATE/installed" ] || { warn "needs speaker (stage A) first"; return 1; }
+	[ -z "$SP_B_DONE" ] || { say "   done with speaker above"; return 0; }
+	[ -e "$SP_STATE/installed" ] || { warn "needs speaker (stage A) first, or: enable speaker --variant <stage B variant>"; return 1; }
 	[ -f "$(kdir "$P_SP" "$RUNNING")/stageB/snd-soc-x1e80100.ko" ] ||
 		{ warn "no stage B bundle for $RUNNING: zenbook-a14 rebuild $RUNNING speaker"; return 1; }
 	if [ -e "$SP_STATE/stageB" ] && [ -z "$VARIANT" ]; then

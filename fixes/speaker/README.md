@@ -202,6 +202,21 @@ speaker protection is still not installed, so the 7.3.4 notes above apply.
   test topology first at LOW volume (~20 dB louder per slider step), then `production`. Also remove or
   zero the WirePlumber +6 dB DSP (`~/.config/wireplumber/wireplumber.conf.d/60-zenbook-a14-speaker-dsp.conf`).
 
+## Enable (one command)
+`sudo ../../zenbook-a14 enable speaker --variant production-cal80`, then one reboot, sets up
+everything: stage A (`install/install.sh production`), then stage B with the calibrated 80 C
+topology (`install/stageB/stageB-enable.sh production-cal80`). The other stage B variants
+(`thermaltest-cal`, `production-cal`) work the same way. If stage A is already installed it only
+adds or switches stage B. If stage B fails, stage A stays installed and the ceiling stays in
+place. `--variant ftm|test|production` installs stage A only, which is the step-by-step path of
+the Plan above.
+
+That path is still the one to use on a kernel that has never run with protection (7.3.x so far):
+it gives you a reboot to run the Stage A1 checks (`sp-tplg` loads with no `-EINVAL`) and
+`scripts/vi_check.py` before the ceiling is lifted. In the one-command path, the kernel's
+interlocks keep the ceiling if the SP topology or the V/I link doesn't come up, but they can't
+check that the V/I data is right.
+
 ## Kernel update (already installed)
 Boot the new kernel (it runs stock audio with the caps), then run `sudo install/install.sh` with
 **no variant**, then reboot. Because the setup is already installed, the script only adds the

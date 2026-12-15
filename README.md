@@ -97,9 +97,11 @@ repo (commits prefixed `speaker:` / `camera:`).
   - speaker and camera use their own scripts (`fixes/speaker/install/install.sh`,
     `install/stageB/stageB-enable.sh`, `fixes/camera/install/camera-enable.sh`). Those install the
     running kernel's bundle from `kernels/$(uname -r)/` only, and need a reboot.
-  - A first speaker install needs `--variant ftm|test|production`. speaker-stage-b takes
-    `--variant thermaltest-cal|production-cal80|production-cal`. See the speaker README before
-    using stage B.
+  - A first speaker install needs a `--variant`. `ftm|test|production` installs stage A only
+    (volume ceiling kept). A stage B variant (`thermaltest-cal|production-cal80|production-cal`)
+    installs stage A and then stage B in one go, with one reboot:
+    `sudo zenbook-a14 enable speaker --variant production-cal80`. speaker-stage-b on its own adds
+    or switches stage B on an existing stage A. See the speaker README before using stage B.
 - **disable** with no FIX removes everything (for all kernels) and goes back to stock Fedora.
 - **rebuild** defaults to the newest installed kernel (it needs `kernel-devel` for it) and to
   pdc poweroff lid soundwire speaker camera. ec, socsleep, cpufreq and fnkeys have nothing to build.
