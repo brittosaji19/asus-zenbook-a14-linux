@@ -27,7 +27,7 @@
 > - **It turns on CPU frequency scaling** (`cpufreq`): Fedora ships the driver but never loads it,
 >   so without the fix the CPUs never change speed.
 > - **Some bundles are built but not yet tested on the hardware.** Speaker and camera on 7.3.6
->   are among them; see the "Verified" notes below.
+>   and 7.3.8 are among them; see the "Verified" notes below.
 >
 > Before you start:
 > - Keep a stock fallback kernel in GRUB, and have backups.
@@ -57,7 +57,7 @@ zenbook-a14 rebuild [KERNEL] [FIX...]        # as your user, not with sudo
 | socsleep | SoC reaches deep sleep: stuck sync_state() forced, two false wake sources off; a dead USB-C xHCI is re-bound before suspend | fixes/socsleep | no |
 | cpufreq | CPU frequency scaling: Fedora never loads scmi-cpufreq, so the CPUs never change speed; loaded at boot | fixes/cpufreq | no |
 | fnkeys | Fn keys: brightness, keyboard backlight, touchpad toggle | fixes/fnkeys | no |
-| soundwire | upstream fix for a SoundWire clock-stop IRQ race (6c067677192f); the speaker drop-outs it targeted are NOT fixed yet | fixes/soundwire | yes |
+| soundwire | upstream fix for a SoundWire clock-stop IRQ race (6c067677192f); the speaker drop-outs it targeted are NOT fixed yet; Fedora has it from 7.3.8 | fixes/soundwire | yes |
 | speaker | DSP speaker protection, volume ceiling kept (stage A) | fixes/speaker | yes |
 | speaker-stage-b | ceiling lifted under calibrated protection | fixes/speaker | yes |
 | camera | front camera (CAMSS, CCI, OV02C10, DT overlay) | fixes/camera | yes |
@@ -76,12 +76,12 @@ holds:
 
 | fix | kernels/<KVER>/ | kernels so far |
 |---|---|---|
-| pdc | `zenbook_pdc_fix.ko`, or `NOT-NEEDED` (DT still X1E compatible, or qcom-pdc.c fixed) | 7.3.6-300.fc45; 7.3.4-300.fc45 not needed |
-| poweroff | `zenbook_psci_poweroff.ko` | 7.3.4-300.fc45, 7.3.6-300.fc45 |
-| lid | `zenbook_lid_fix.ko`, or `NOT-NEEDED` once upstream has the fix | 7.3.4-300.fc45, 7.3.6-300.fc45 |
-| soundwire | `patches/`, `BASE`, `modules/soundwire-qcom.ko`, `SHA256SUMS`, `vanilla/`, or `NOT-NEEDED` | 7.3.4-300.fc45, 7.3.6-300.fc45 |
-| speaker | `patches/`, `BASE`, `modules/`, `stageB/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44, 7.3.3-200.fc44, 7.3.3-300.fc45, 7.3.4-300.fc45, 7.3.6-300.fc45 |
-| camera | `patches/`, `BASE`, `modules/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44, 7.3.6-300.fc45 |
+| pdc | `zenbook_pdc_fix.ko`, or `NOT-NEEDED` (DT still X1E compatible, or qcom-pdc.c fixed) | 7.3.6-300.fc45, 7.3.8-300.fc45; 7.3.4-300.fc45 not needed |
+| poweroff | `zenbook_psci_poweroff.ko` | 7.3.4-300.fc45, 7.3.6-300.fc45, 7.3.8-300.fc45 |
+| lid | `zenbook_lid_fix.ko`, or `NOT-NEEDED` once upstream has the fix | 7.3.4-300.fc45, 7.3.6-300.fc45, 7.3.8-300.fc45 |
+| soundwire | `patches/`, `BASE`, `modules/soundwire-qcom.ko`, `SHA256SUMS`, `vanilla/`, or `NOT-NEEDED` | 7.3.4-300.fc45, 7.3.6-300.fc45; 7.3.8-300.fc45 not needed |
+| speaker | `patches/`, `BASE`, `modules/`, `stageB/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44, 7.3.3-200.fc44, 7.3.3-300.fc45, 7.3.4-300.fc45, 7.3.6-300.fc45, 7.3.8-300.fc45 |
+| camera | `patches/`, `BASE`, `modules/`, `SHA256SUMS`, `vanilla/` | 7.2.15-200.fc44, 7.3.6-300.fc45, 7.3.8-300.fc45 |
 
 `BASE` is the upstream tag the series applies to. `vanilla/` holds the unpatched BASE sources of
 the patched files. The kernel-independent fixes (ec, socsleep, cpufreq, fnkeys) have no `kernels/`.
@@ -244,6 +244,25 @@ sudo zenbook-a14 enable               # on the new kernel: adds speaker / camera
   kernel update, no V/I link, no SP topology: the kernel's ceiling is in place). `uninstall.sh`
   does the same if the stock ceiling is loaded, otherwise it prints the commands for after the
   reboot. `status` shows the WSA digital volume and warns about a mute with no protection running.
+
+## Verified 2026-12-15 (kernel 7.3.8-300.fc45, running)
+- Before the update every fix was disabled (`sudo zenbook-a14 disable`), then `dnf upgrade`
+  installed kernel and kernel-devel 7.3.8-300.fc45. The first 7.3.8 boot ran stock: the i2c-hid
+  interrupt storm was back (3074/s idle) and there was no cpufreq.
+- `rebuild 7.3.8-300.fc45.aarch64`: v7.3.8 = 5c9866169944 (matches kernel.org).
+  - pdc, poweroff, lid: built, each code-identical to its 7.3.6 build. pdc is still needed:
+    `purwa.dtsi` has `qcom,x1p42100-pdc` and `qcom-pdc.c` still doesn't handle it. lid: the
+    pinctrl files are the same blobs as in v7.3.3, and there's still no dual-edge errata flag.
+  - soundwire: **not needed.** v7.3.8 has 6c067677192f (`disable_irq()` before the hclk gate in
+    `swrm_runtime_suspend()`), and Fedora's 7.3.8 `soundwire-qcom` is code-identical to a vanilla
+    v7.3.8 build. The patched module is still built for 7.3.4 and 7.3.6.
+  - speaker: stopped at the gate (`q6apm-dai.c`, `audioreach.c`, `topology.c`, `x1e80100.c`), then
+    ported. All 13 patches rebase with identical diffs (`git range-diff`), and none of upstream's
+    four changes touch code the patches change. The bundle is built (vanilla == Fedora, W=1 clean),
+    and the live tree passes the installer's checks. Not installed (see the speaker README).
+  - camera: passed the gate. Every camera source is byte-identical in v7.3.6 and v7.3.8. The bundle is
+    built (vanilla == Fedora, W=1 clean). All 12 external labels of the overlay resolve in the live tree,
+    and none of the nodes it adds exist yet. Not tested on the hardware yet.
 
 ## Not covered
 - Installing speaker/camera for a kernel that isn't running. Their scripts check the live device

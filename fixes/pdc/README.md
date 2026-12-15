@@ -31,7 +31,7 @@ Mainline changed Purwa (X1P42100) in one series, committed 2026-09-04:
 - `13ca1c0b7d8a` arm64: dts: qcom: purwa: Drop the Hamoa workaround for PDC: Purwa's PDC gets
   `"qcom,x1p42100-pdc", "qcom,pdc"`. **Fixes: f08edb529916**, so stable took it.
 
-7.3.5, 7.3.6 and 7.3.7 have the DT commit without the driver one. qcom-pdc skips the reset and
+7.3.5, 7.3.6, 7.3.7 and 7.3.8 have the DT commit without the driver one. qcom-pdc skips the reset and
 assumes pass-through mode, but the PDC is still in secondary mode, so nothing clears a latch: a GPIO
 interrupt that fired once fires forever. Fedora's 7.3.4 and 7.3.6 DTBs for this laptop differ only
 in that compatible and an unrelated `gpio-reserved-ranges` entry (GPIO 65, EC reset).
@@ -50,6 +50,7 @@ systemd-modules-load failed at every boot of that kernel.
 
 | kernel | |
 |---|---|
+| 7.3.8-300.fc45 | built (2026-12-15; same code as the 7.3.6 build) |
 | 7.3.6-300.fc45 | built |
 | 7.3.4-300.fc45 | not needed (DT uses the X1E80100 compatible) |
 

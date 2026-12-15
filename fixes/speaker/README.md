@@ -4,7 +4,7 @@
 
 A port of [x1e-speakers](https://github.com/justririll/x1e-speakers) (an experimental project for the
 Vivobook S15) to the ASUS Zenbook A14 UX3407QA (X1P42100), running Fedora 45 kernel
-`7.3.6-300.fc45.aarch64` (developed and calibrated on `7.2.15-200.fc44.aarch64`). It uses the
+`7.3.8-300.fc45.aarch64` (developed and calibrated on `7.2.15-200.fc44.aarch64`). It uses the
 **Zenbook's own** speaker calibration, taken from the Windows driver's `acdb_cal.acdb`, which ships
 in the `qcacsp_crd8380` 1.0.4516.4000 package and binds to `SUBSYS_12A41043`.
 
@@ -40,6 +40,12 @@ unchanged diffs. **0013 was merged by hand:** 7.3.6 adds `g_apm = NULL` to `apm_
 verified"). Built and checked offline. Not booted on 7.3.6 yet, and speaker protection is still not
 installed, so the 7.3.4 notes above apply: Stage A1 checks (`sp-tplg` with no `-EINVAL`), then
 `scripts/vi_check.py` before stage B.
+
+**2026-12-15: ported to 7.3.8-300.fc45.** Upstream 7.3.8 changed 4 of the patched files
+(`q6apm-dai.c`, `audioreach.c`, `topology.c`, `x1e80100.c`), but none of the code the patches
+change. All 13 patches rebase onto v7.3.8 with identical diffs: only `index` lines and hunk
+offsets moved. Built and checked offline (see "What was verified"). Not booted on 7.3.8, and
+speaker protection is still not installed, so the 7.3.4 notes above apply.
 
 ## Results on this unit
 - The V/I feedback is real: corr 0.98, and repeatable to 0.05%.
@@ -131,6 +137,24 @@ installed, so the 7.3.4 notes above apply: Stage A1 checks (`sp-tplg` with no `-
   changed); `q6apm-dai` also differs in `.rodata`, but only in the `/usr/src/kernels/<kver>` path
   string. W=1 build of the full stage B tree: no warnings. The live 7.3.6 tree passes the
   installer's checksum, vermagic and DT checks, and every overlay label resolves in it.
+- Patches (7.3.8, kernel.org stable `v7.3.8` 5c9866169944): upstream changed `q6apm-dai.c` (a
+  buffer-size check in `q6apm_dai_compr_set_params()`, compressed offload only), `audioreach.c`
+  (S24_LE is sent as 24 valid bits in a 32-bit container, in the PCM and shmem media formats; the
+  V/I capture is S32_LE and isn't affected), `topology.c` (`audioreach_connect_sub_graphs()` only
+  clears a link on disconnect if this control made it) and `x1e80100.c` (a new `snd_exit()` for
+  the headset jack). It also changed `common.c/h`, `q6asm*.c` and `q6dsp-lpass-clocks.c`, which
+  we don't patch or build. Applied to v7.3.6 and rebased onto v7.3.8: no conflicts, and
+  `git range-diff` shows all 13 patches identical. The exported series, applied to a clean v7.3.8 in
+  order, gives the same tree as the rebase.
+- Modules (7.3.8-300.fc45): built with `zenbook-a14 rebuild` (stage A = 12 patches, stage B =
+  13). Vanilla `v7.3.8` builds have code identical to Fedora's 7.3.8 modules. Compared with the
+  7.3.6 builds, section by section: `snd-soc-wsa884x` and `zenbook_sp_overlay` are identical;
+  `snd-soc-x1e80100` (A and B) differs in the same sections as Fedora 7.3.6 vs 7.3.8; `q6apm-dai`
+  in `.text` like Fedora's, plus `.rodata` (only the `/usr/src/kernels/<kver>` path strings);
+  `snd-q6apm` in the same sections as Fedora's, plus `__patchable_function_entries`, because
+  `audioreach_shmem_set_media_format()` is no longer inlined in the patched build (one more
+  ftrace entry). W=1 builds of the full stage B tree and the overlay: no warnings. The live 7.3.8
+  tree passes the installer's checksum, vermagic and DT checks (steps 1-2, run read-only).
 - 7.3 upstream changes checked against the patches:
   - Codec DMA `active_channels_mask` and the SP V/I map are now derived from a physical
     `channel_map`. Every WSA path here uses a contiguous map (RX FL/FR, V/I 2ch S32_LE), so the
@@ -235,6 +259,7 @@ installed. Their bundles are still in `kernels/` (see Layout).
 
   | kernel | BASE | patches | from |
   |---|---|---|---|
+  | 7.3.8-300.fc45 | v7.3.8 | 13: the 7.3.6 series, rebased with identical diffs | 2026-12-15 port |
   | 7.3.6-300.fc45 | v7.3.6 | 13: 0001 dropped (upstream), 0013 merged with upstream's `apm_remove()` | 2026-12-01 port |
   | 7.3.4-300.fc45 | v7.3.4 | 14: the reference's 10 plus build shim, interlocks, debugfs, Stage B 0 dB cap; 0005 re-ported | commit 07cdb36 |
   | 7.3.3-300.fc45 | v7.3.3 | 14 | a3d10d5 |
@@ -248,6 +273,6 @@ installed. Their bundles are still in `kernels/` (see Layout).
   for interoperability. The topologies' calibration blobs are built from it.
 - `scripts/`: the ACDB extractor, decoder, blob generator and V/I check (written for this port)
 - `dt/`, `topology/`: the overlay source, the Zenbook SP m4 and the SP templates from x1e-speakers
-- Build sources: 7.3.6, 7.3.4 and 7.3.3 are from kernel.org stable `v7.3.6` / `v7.3.4` / `v7.3.3` (checked against
+- Build sources: 7.3.8, 7.3.6, 7.3.4 and 7.3.3 are from kernel.org stable `v7.3.8` / `v7.3.6` / `v7.3.4` / `v7.3.3` (checked against
   Fedora's binaries), 7.2.15
   was from the Fedora SRPM on koji, and `linux-msm/audioreach-topology` is at d6bb205

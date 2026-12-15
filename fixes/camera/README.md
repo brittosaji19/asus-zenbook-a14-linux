@@ -74,6 +74,14 @@ resolve. The pin functions are unchanged in v7.3.6's pinctrl-x1e80100.c. The new
 as before (cpp + kernel-devel's `scripts/dtc/dtc -@`). That pipeline reproduces the old
 `camera_dtbo.h` byte for byte from the old .dtso.
 
+Verification (7.3.8-300.fc45, kernel.org `v7.3.8` 5c9866169944, 2026-12-15): every camera source
+(the 45 `vanilla/` files) is byte-identical in v7.3.6 and v7.3.8, so the 7.3.6 series passes the
+gate unchanged (`BASE` stays v7.3.6). Vanilla v7.3.8 builds of camss, cci and ov02c10 are
+code-identical to Fedora's 7.3.8 modules. The patched and overlay builds have no W=1 warnings. In
+the live 7.3.8 tree (read-only checks), all 12 external labels in the overlay's `__fixups__` resolve (`&camcc`
+is still `qcom,x1p42100-camcc` @ade0000), and none of the 10 labels or the nodes it adds (cci1,
+camss, regulators-8/9) exist yet.
+
 ## Overlay content (dt/x1p42100-asus-zenbook-a14-camera.dtso)
 - camcc: none. It references the base tree's `&camcc` (7.3 and later). Up to 2026-11-30 it added
   `qcom,x1p42100-camcc` @ade0000 itself (from the Purwa videocc/camcc v5 6/6 patch), which 7.2
@@ -100,6 +108,7 @@ sources, plus `objs.txt`).
 
 | kernel | BASE | notes |
 |---|---|---|
+| 7.3.8-300.fc45 | v7.3.6 | the 7.3.6 bundle's patches and overlay (no camera source changed in v7.3.8). Not tested on the hardware yet |
 | 7.3.6-300.fc45 | v7.3.6 | same 5 patches; overlay uses the base tree's camcc. Not tested on the hardware yet |
 | 7.2.15-200.fc44 | v7.2.15 | tested (2026-11-10); overlay adds its own camcc. No longer installed |
 

@@ -51,8 +51,9 @@ before gating the clock", in the soundwire-7.4-fixes pull of 2026-11-28, `Fixes:
 
 The fix masks the controller interrupt (`disable_irq()`, which also waits for a running handler)
 before `clk_disable_unprepare(hclk)` in `swrm_runtime_suspend()`, and unmasks it right after
-`clk_prepare_enable(hclk)` in `swrm_runtime_resume()`. Stable v7.3.7 doesn't have it yet, and
-neither does Fedora (newest: 7.3.6-300.fc45).
+`clk_prepare_enable(hclk)` in `swrm_runtime_resume()`. Stable v7.3.7 doesn't have it. v7.3.8
+does, and so does Fedora's 7.3.8-300.fc45: its `soundwire-qcom` is code-identical to a vanilla
+v7.3.8 build (checked 2026-12-15).
 
 ## Fix
 `kernels/<kernel>/modules/soundwire-qcom.ko` is Fedora's `soundwire-qcom` built from the
@@ -74,6 +75,7 @@ status, and the number of bus clashes this boot.
 
 | kernel | BASE | |
 |---|---|---|
+| 7.3.8-300.fc45 | – | `NOT-NEEDED` (2026-12-15: v7.3.8 has 6c067677192f) |
 | 7.3.6-300.fc45 | v7.3.6 | built 2026-12-01 |
 | 7.3.4-300.fc45 | v7.3.6 (`qcom.c` identical in v7.3.4) | built 2026-12-01 |
 
@@ -113,5 +115,5 @@ clocks on in suspend as well).
 
 ## Drop it
 When Fedora ships a kernel with 6c067677192f (7.4, or a 7.3.y that picks it up through its Fixes:
-tag), `rebuild` marks that kernel `NOT-NEEDED`. Once no installed kernel needs it:
+tag), `rebuild` marks that kernel `NOT-NEEDED`. 7.3.8-300.fc45 is the first. Once no installed kernel needs it:
 `sudo zenbook-a14 disable soundwire`.

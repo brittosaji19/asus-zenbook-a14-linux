@@ -1,0 +1,83 @@
+From c2ac12e01792d60b4028a644e278305086709506 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Tue, 10 Nov 2026 02:05:34 +0530
+Subject: [PATCH] media: ov02c10: privacy LED trigger (on while the sensor is
+ powered)
+
+---
+ drivers/media/i2c/ov02c10.c | 31 ++++++++++++++++++++++++++++++-
+ 1 file changed, 30 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/i2c/ov02c10.c b/drivers/media/i2c/ov02c10.c
+index d174dc8..355a72f 100644
+--- a/drivers/media/i2c/ov02c10.c
++++ b/drivers/media/i2c/ov02c10.c
+@@ -6,6 +6,7 @@
+ #include <linux/delay.h>
+ #include <linux/gpio/consumer.h>
+ #include <linux/i2c.h>
++#include <linux/leds.h>
+ #include <linux/module.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/regmap.h>
+@@ -367,6 +368,13 @@ static const char * const ov02c10_supply_names[] = {
+ 	"dvdd",		/* Digital core power */
+ };
+ 
++/*
++ * Privacy indicator: an LED trigger that is on while the sensor is powered, i.e. while
++ * anything uses the camera (kernel-driven, apps cannot bypass it). Attach an LED with
++ * echo ov02c10-camera > /sys/class/leds/<led>/trigger.
++ */
++DEFINE_LED_TRIGGER(ov02c10_led_trigger);
++
+ struct ov02c10 {
+ 	struct device *dev;
+ 
+@@ -660,6 +668,8 @@ static int ov02c10_power_off(struct device *dev)
+ 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
+ 	struct ov02c10 *ov02c10 = to_ov02c10(sd);
+ 
++	led_trigger_event(ov02c10_led_trigger, LED_OFF);
++
+ 	gpiod_set_value_cansleep(ov02c10->reset, 1);
+ 	usleep_range(1000, 1100);
+ 
+@@ -700,6 +710,8 @@ static int ov02c10_power_on(struct device *dev)
+ 		usleep_range(10000, 11000);
+ 	}
+ 
++	led_trigger_event(ov02c10_led_trigger, LED_FULL);
++
+ 	return 0;
+ }
+ 
+@@ -1010,7 +1022,24 @@ static struct i2c_driver ov02c10_i2c_driver = {
+ 	.remove = ov02c10_remove,
+ };
+ 
+-module_i2c_driver(ov02c10_i2c_driver);
++static int __init ov02c10_init(void)
++{
++	int ret;
++
++	led_trigger_register_simple("ov02c10-camera", &ov02c10_led_trigger);
++	ret = i2c_add_driver(&ov02c10_i2c_driver);
++	if (ret)
++		led_trigger_unregister_simple(ov02c10_led_trigger);
++	return ret;
++}
++module_init(ov02c10_init);
++
++static void __exit ov02c10_exit(void)
++{
++	i2c_del_driver(&ov02c10_i2c_driver);
++	led_trigger_unregister_simple(ov02c10_led_trigger);
++}
++module_exit(ov02c10_exit);
+ 
+ MODULE_AUTHOR("Hao Yao <hao.yao@intel.com>");
+ MODULE_AUTHOR("Heimir Thor Sverrisson <heimir.sverrisson@gmail.com>");
+-- 
+2.56.1
+

@@ -1,0 +1,4 @@
+0414dd04abe1842569e8473067b4d56bd64a61e16c5c8c8a2d84acde1c5de38a  ./modules/i2c-qcom-cci.ko
+2d44b19f3e4b805c85d16e183aad2dd24e8342497c82ffc2c0bddb842a7522e9  ./modules/ov02c10.ko
+4b4a4dbc3b767addd5baf2249a6357222a8c325a9a3e6aa509dc4939b45c8085  ./modules/qcom-camss.ko
+a3c2a06f1ed4ed1c80efa38eab8deb04bbb2d5b2a8e8f15b44db6385ef73b813  ./modules/zenbook_cam_overlay.ko

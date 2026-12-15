@@ -461,7 +461,8 @@ soundwire_enable() {
 		warn "not built for any installed kernel: zenbook-a14 rebuild $RUNNING soundwire"; return 1
 	fi
 	# the sound card holds the module: the patched one only takes over at the next boot
-	[ "$(swr_loaded)" = patched ] || REBOOT+=(soundwire)
+	# (a running kernel that has the fix itself keeps its stock module: nothing to wait for)
+	swr_not_needed "$RUNNING" || [ "$(swr_loaded)" = patched ] || REBOOT+=(soundwire)
 	true
 }
 
